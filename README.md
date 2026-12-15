@@ -4,6 +4,8 @@
 
 Senior capstone project · Beirut Arab University · Team of 4 · **Graded A-**
 
+> Concept demo designed for Lebanese General Security. Built and presented as a capstone prototype, not an official deployment.
+
 ![AAR operations dashboard](docs/screenshots/dashboard.png)
 
 ---
@@ -76,7 +78,6 @@ AAR gives airport security one real-time operations view:
 |---|---|
 | [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | Diagrams, data flow and incident state machine |
 | [Security Overview](docs/SECURITY_OVERVIEW.md) | Every protection in one place |
-| [Demo Flow](docs/DEMO_FLOW.md) | 10-minute walkthrough script |
 | [Limitations & Future Work](docs/LIMITATIONS_AND_FUTURE_WORK.md) | Honest scope, prototype areas and next steps |
 
 ## Run It Locally
