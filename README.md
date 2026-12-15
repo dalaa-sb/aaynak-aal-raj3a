@@ -32,7 +32,7 @@ AAR gives airport security one real-time operations view:
 
 **Monitoring**
 - Operational dashboard with KPIs, zone status, live queue chart and passenger satisfaction
-- Camera wall with live webcam and demo feeds, plus per-camera detail views
+- Live detection from a connected camera, with demo footage for the other zones. Designed to scale to airport CCTV
 
 **Alerts & Incidents**
 - Real-time alerts with a NEW → ACKNOWLEDGED → RESOLVED / DISMISSED lifecycle
