@@ -4,6 +4,8 @@
 
 Senior capstone project · Beirut Arab University · Team of 4 · **Graded A-**
 
+![AAR operations dashboard](docs/screenshots/dashboard.png)
+
 ---
 
 ## The Problem
@@ -46,6 +48,16 @@ AAR gives airport security one real-time operations view:
 **Security**
 - bcrypt + JWT authentication, role-based access control, account lockout and rate limiting
 - Multi-layer upload validation, NoSQL injection guards and XSS protection
+
+## Screenshots
+
+| Alerts & incidents | Analytics & predictions |
+|---|---|
+| ![Alerts](docs/screenshots/alerts.png) | ![Analytics](docs/screenshots/analytics.png) |
+| **Automated reports** | **System health** |
+| ![Reports](docs/screenshots/reports.png) | ![System health](docs/screenshots/system-health.png) |
+
+**Live app:** [aaynak-aal-raj3a.vercel.app](https://aaynak-aal-raj3a.vercel.app) *(login required; cameras show offline when no detection feed is connected)*
 
 ## Tech Stack
 
