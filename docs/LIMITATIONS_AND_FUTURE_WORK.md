@@ -85,7 +85,6 @@ This is intentionally written for the defense to anticipate examiner questions.
 
 ## Known security caveats (be honest if asked)
 
-- **Old Atlas password leaked.** A MongoDB Atlas connection string with the live database password (`aarvision: <REDACTED>@cluster0.hs8sv1u.mongodb.net`) was committed in an early project deliverable zip. This password **must be rotated** in the Atlas dashboard before any real deployment. The current `.env.example` ships only placeholders, but the leak is part of project history.
 - **No HTTPS / TLS termination** in the dev setup. Production needs a reverse proxy (nginx/Caddy) with valid cert.
 - **WebSocket has no auth.** The `/ws` endpoint accepts any connection. For production: send the JWT in the connection query or first message, validate, drop unauthenticated connections.
 - **AI module endpoint (`POST /api/alerts/`) is open** to allow the AI process to push alerts. For production: add an internal API key in a `X-Internal-Auth` header.

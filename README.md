@@ -133,9 +133,9 @@ Open `http://localhost:3000`.
 
 ### 6. Verify the email (dev shortcut)
 
-The 6-digit verification code is printed to the backend console. Either:
-- Read the code from the server terminal and enter it on `/verify-email`, **or**
-- Run the dev helper to skip verification: `python verify_user.py <your_username>`
+The 6-digit verification code is printed to the backend console. Read it from the server terminal and enter it on `/verify-email`.
+
+To create the first admin without signing up, run `python seed_admin.py`.
 
 ### 7. Seed demo data
 

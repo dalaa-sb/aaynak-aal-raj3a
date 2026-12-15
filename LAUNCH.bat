@@ -61,7 +61,7 @@ echo  ║   Backend:    http://localhost:8000                  ║
 echo  ║   Swagger:    http://localhost:8000/docs             ║
 echo  ║   Dashboard:  http://localhost:3000                  ║
 echo  ║                                                     ║
-echo  ║   Login:  admin / admin123                           ║
+echo  ║   First admin:  python seed_admin.py                 ║
 echo  ║                                                     ║
 echo  ║   To start AI webcam detection:                     ║
 echo  ║   python run_ai.py --mode queue                     ║

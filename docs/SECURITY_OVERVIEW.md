@@ -129,7 +129,6 @@ Every privileged action is recorded to `audit_logs` collection:
 ## 9. Secret management
 
 - `.env.example` template with placeholder values only
-- **Real Atlas password leaked in an earlier project zip** — must be rotated in Atlas dashboard before deployment (documented in `LIMITATIONS_AND_FUTURE_WORK.md`)
 - `JWT_SECRET` strength classified at runtime: `missing_or_default` / `weak` / `ok` / `strong`
 - Health endpoint exposes the **classification**, not the value
 - `.env` is in `.gitignore` (verify before any push)
