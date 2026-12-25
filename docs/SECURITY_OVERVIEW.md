@@ -18,7 +18,7 @@ backed by code in the repository.
 - Reset tokens: 15 min expiration, single-use (jti tracked in DB)
 - `expected_type` claim prevents using a reset token as a session token (and vice versa)
 - Tokens travel in `Authorization: Bearer <jwt>` header — never query strings (avoids leaking via webserver logs, browser history, referer)
-- Startup warning if `JWT_SECRET` is missing, default, or weak
+- A missing, short or example `JWT_SECRET` is never used: production refuses to start, development uses a random one
 
 ### Account lockout
 - 5 failed login attempts → 15 minute lock (`failed_login_count`, `locked_until`)
@@ -31,7 +31,7 @@ backed by code in the repository.
 
 ### Email verification
 - 6-digit numeric code, 15 min expiration
-- Single-use (cleared after match)
+- Single-use (cleared after match) and cancelled after 5 wrong tries
 - Login refuses unverified accounts
 
 ### ID image upload
@@ -46,6 +46,7 @@ backed by code in the repository.
 
 ## 2. Authorization (RBAC)
 
+- Public sign-up creates `security` accounts only; admins are created with `seed_admin.py` on the server
 - Roles defined as `Literal["admin", "security"]` in Pydantic schemas (whitelist)
 - Backend dependency `require_admin` / `require_role(["admin", ...])` enforced on every protected endpoint
 - JWT carries the role claim — frontend sessionStorage is **hint-only**
@@ -129,7 +130,7 @@ Every privileged action is recorded to `audit_logs` collection:
 ## 9. Secret management
 
 - `.env.example` template with placeholder values only
-- `JWT_SECRET` strength classified at runtime: `missing_or_default` / `weak` / `ok` / `strong`
+- `JWT_SECRET` strength classified at runtime: `weak` / `ok` / `strong`
 - Health endpoint exposes the **classification**, not the value
 - `.env` is in `.gitignore` (verify before any push)
 

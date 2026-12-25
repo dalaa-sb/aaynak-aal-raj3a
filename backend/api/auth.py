@@ -10,12 +10,14 @@ Auth routes — secure implementation.
 * Token-based password reset (15 min, single-use)
 * Admin-only operations enforced via JWT role claim (frontend cannot spoof)
 """
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request, status
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 
 from backend.models.schemas import (
     LoginRequest, LoginResponse,
@@ -36,9 +38,10 @@ from backend.services import audit_service
 from config.settings import (
     UserRole, SELF_SIGNUP_ROLES,
     ID_UPLOAD_DIR, MAX_UPLOAD_SIZE_BYTES, ALLOWED_IMAGE_TYPES, ALLOWED_IMAGE_EXTENSIONS,
-    DEV_PRINT_VERIFICATION_CODES, VERIFICATION_CODE_EXPIRE_MINUTES,
+    DEV_PRINT_VERIFICATION_CODES, VERIFICATION_CODE_EXPIRE_MINUTES, MAX_VERIFICATION_ATTEMPTS,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # ─── Helpers ──────────────────────────────────────────────
@@ -138,7 +141,7 @@ async def signup(
     password: str = Form(...),
     full_name: str = Form(...),
     email: str = Form(...),
-    role: str = Form(...),
+    role: str = Form(UserRole.SECURITY.value),
     language: str = Form(None),
     id_image: UploadFile = File(...),
 ):
@@ -150,12 +153,14 @@ async def signup(
             email=email, role=role,
             language=language if language in ("en", "ar", "fr") else None,
         )
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    except ValidationError as e:
+        # Only the reasons: the full error text would repeat the password back
+        reasons = "; ".join(err["msg"].removeprefix("Value error, ") for err in e.errors())
+        raise HTTPException(status_code=422, detail=reasons)
 
-    # 2. Role whitelist (defense-in-depth — Pydantic Literal already restricts)
+    # 2. Admin accounts are never created here, only with seed_admin.py on the server
     if req.role not in SELF_SIGNUP_ROLES:
-        raise HTTPException(status_code=403, detail="Invalid role")
+        raise HTTPException(status_code=403, detail="Only security staff accounts can be created here")
 
     # 3. Username & email uniqueness
     if await user_service.get_by_username(req.username):
@@ -193,11 +198,12 @@ async def signup(
             verification_expires=expires,
             language=req.language,
         )
-    except Exception as e:
+    except Exception:
         # Clean up the uploaded file if DB insert fails
         try: save_path.unlink(missing_ok=True)
         except Exception: pass
-        raise HTTPException(status_code=500, detail=f"Could not create account: {e}")
+        logger.exception("Could not create account")
+        raise HTTPException(status_code=500, detail="Could not create account. Please try again.")
 
     # 7. Send verification code (dev: print to console)
     _send_verification_email(req.email, code)
@@ -243,6 +249,9 @@ async def verify_email(request: Request, req: VerifyEmailRequest):
     # Constant-time string comparison
     import hmac
     if not hmac.compare_digest(stored_code, req.code):
+        # A 6-digit code can be guessed, so it stops working after a few tries
+        if await user_service.count_verification_failure(user["username"]) >= MAX_VERIFICATION_ATTEMPTS:
+            await user_service.set_verification(user["username"], None, None)
         raise HTTPException(status_code=400, detail="Invalid verification code")
 
     await user_service.mark_email_verified(user["username"])

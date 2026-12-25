@@ -32,14 +32,13 @@ export async function login(username, password) {
   return r.json();
 }
 
-export async function signup({ username, password, full_name, email, role, language, idImage }) {
+export async function signup({ username, password, full_name, email, language, idImage }) {
   // Multipart for file upload
   const fd = new FormData();
   fd.append("username", username);
   fd.append("password", password);
   fd.append("full_name", full_name);
   fd.append("email", email);
-  fd.append("role", role);
   if (language) fd.append("language", language);
   if (idImage) fd.append("id_image", idImage);
 

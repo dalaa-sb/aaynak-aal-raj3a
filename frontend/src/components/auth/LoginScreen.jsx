@@ -138,7 +138,7 @@ export default function LoginScreen() {
       </div>
 
       <p style={{ color: "#475569", fontSize: 13, marginTop: 28, position: "relative", zIndex: 1 }}>
-        © 2026 Lebanese General Security
+        Student capstone demo · Not an official General Security service
       </p>
     </div>
   );

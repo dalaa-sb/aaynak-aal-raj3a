@@ -106,7 +106,7 @@ export default function ForgotPasswordScreen() {
       </div>
 
       <p style={{ color: "#475569", fontSize: 13, marginTop: 24, position: "relative", zIndex: 1 }}>
-        © 2025 Lebanese General Security
+        Student capstone demo · Not an official General Security service
       </p>
     </div>
   );

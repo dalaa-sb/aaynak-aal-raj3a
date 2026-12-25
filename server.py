@@ -148,8 +148,8 @@ async def health():
         db = get_db()
         await db.command("ping")
         return {"status": "ok", "database": "connected"}
-    except Exception as e:
-        return {"status": "error", "database": str(e)}
+    except Exception:
+        return {"status": "error", "database": "unavailable"}
 
 
 if __name__ == "__main__":

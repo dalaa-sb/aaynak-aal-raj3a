@@ -17,9 +17,7 @@ router = APIRouter(prefix="/api/health", tags=["health"])
 def _jwt_strength() -> str:
     """Classify JWT secret strength without leaking it."""
     secret = settings.JWT_SECRET or ""
-    if not secret or "CHANGE_ME" in secret:
-        return "missing_or_default"
-    if len(secret) < 32:
+    if settings.is_weak_secret(secret):
         return "weak"
     if len(secret) < 64:
         return "ok"

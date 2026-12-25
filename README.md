@@ -80,6 +80,15 @@ AAR gives airport security one real-time operations view:
 | [Security Overview](docs/SECURITY_OVERVIEW.md) | Every protection in one place |
 | [Limitations & Future Work](docs/LIMITATIONS_AND_FUTURE_WORK.md) | Honest scope, prototype areas and next steps |
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+They cover who can create accounts, code guessing, weak secrets and error messages. No database is needed.
+
 ## Run It Locally
 
 <details>
@@ -133,10 +142,14 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### 5. Sign up
+### 5. Create accounts
+
+Create the first admin on the server with `python seed_admin.py`. Admin accounts can't be created from the website.
+
+For a security staff account:
 
 - Open `/signup`
-- Fill in name, username, email, password (8+ chars with letters and digits), pick "Admin" role for the first account
+- Fill in name, username, email, password (8+ chars with letters and digits). Public sign-up only creates security staff accounts
 - Upload any JPEG/PNG/WebP image (max 5 MB). The backend rejects:
   - all non-image MIMEs (including SVG/XML — these are blocked to prevent XXE)
   - dangerous extensions (`.exe`, `.php`, `.svg`, `.zip`, etc.)
@@ -148,7 +161,7 @@ Open `http://localhost:3000`.
 
 The 6-digit verification code is printed to the backend console. Read it from the server terminal and enter it on `/verify-email`.
 
-To create the first admin without signing up, run `python seed_admin.py`.
+After 5 wrong tries the code stops working and a new one is needed. With `ENVIRONMENT=production` codes are never printed, so connect an email service first.
 
 ### 7. Seed demo data
 

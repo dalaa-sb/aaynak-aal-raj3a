@@ -3,6 +3,8 @@ Central configuration — thresholds, cameras, zones, roles.
 ALL secrets come from .env. No hardcoded credentials. No default users.
 """
 import os
+import secrets
+import warnings
 from enum import Enum
 from pathlib import Path
 from dotenv import load_dotenv
@@ -31,21 +33,40 @@ MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
 MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "aarvision")
 
 # ─── JWT ──────────────────────────────────────────────────
-JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
 
-if not JWT_SECRET or "CHANGE_ME" in JWT_SECRET or len(JWT_SECRET) < 32:
-    import warnings
-    warnings.warn(
-        "JWT_SECRET is missing or weak. Set a strong random value (64+ hex chars) in .env. "
+
+def is_weak_secret(secret: str) -> bool:
+    """True for a missing, short or example secret. Anyone could forge an admin session with one."""
+    lowered = secret.lower()
+    return len(secret) < 32 or "change_me" in lowered or "replace_with" in lowered
+
+
+def load_jwt_secret(secret: str, environment: str) -> str:
+    if not is_weak_secret(secret):
+        return secret
+    message = (
+        "JWT_SECRET is missing, too short or still the example value. "
         "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
     )
+    if environment == "production":
+        raise RuntimeError(message)
+    warnings.warn(message + " Using a random one for now, so everyone is signed out on restart.")
+    return secrets.token_hex(32)
+
+
+JWT_SECRET = load_jwt_secret(os.getenv("JWT_SECRET", ""), ENVIRONMENT)
 
 # ─── Auth security ───────────────────────────────────────
 RESET_TOKEN_EXPIRE_MINUTES = int(os.getenv("RESET_TOKEN_EXPIRE_MINUTES", "15"))
 VERIFICATION_CODE_EXPIRE_MINUTES = int(os.getenv("VERIFICATION_CODE_EXPIRE_MINUTES", "15"))
-DEV_PRINT_VERIFICATION_CODES = os.getenv("DEV_PRINT_VERIFICATION_CODES", "true").lower() == "true"
+# Codes and reset tokens are only written to the log outside production.
+DEV_PRINT_VERIFICATION_CODES = (
+    ENVIRONMENT != "production"
+    and os.getenv("DEV_PRINT_VERIFICATION_CODES", "true").lower() == "true"
+)
+MAX_VERIFICATION_ATTEMPTS = 5
 
 # ─── ID Upload ────────────────────────────────────────────
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
@@ -98,4 +119,4 @@ class UserRole(str, Enum):
     SECURITY = "security"
 
 # Roles allowed during self-signup. ADMIN is bootstrapped via CLI/seed only.
-SELF_SIGNUP_ROLES = {UserRole.ADMIN.value, UserRole.SECURITY.value}
+SELF_SIGNUP_ROLES = {UserRole.SECURITY.value}

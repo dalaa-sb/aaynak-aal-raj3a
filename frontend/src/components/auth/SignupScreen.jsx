@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { signup } from "../../services/api";
 import { FONT, ARABIC } from "../../services/config";
 import { useI18n, LANGUAGE_OPTIONS } from "../../context/I18nContext";
-import { User, Lock, Mail, Briefcase, UserPlus, ArrowLeft, Upload, Contact, X, Globe } from "lucide-react";
+import { User, Lock, Mail, UserPlus, ArrowLeft, Upload, Contact, X, Globe } from "lucide-react";
 
 const wrap = { position: "relative", width: "100%" };
 const ic = { position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#64748b", pointerEvents: "none" };
@@ -20,7 +20,7 @@ const MAX_SIZE = 5 * 1024 * 1024;
 
 export default function SignupScreen() {
   const { lang, setLang } = useI18n();
-  const [form, setForm] = useState({ username: "", password: "", confirm: "", full_name: "", email: "", role: "security" });
+  const [form, setForm] = useState({ username: "", password: "", confirm: "", full_name: "", email: "" });
   const [language, setLanguage] = useState(lang);
   const [idFile, setIdFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -54,11 +54,10 @@ export default function SignupScreen() {
     if (!form.full_name || form.full_name.length < 2) return setErr("Full name is required");
     if (!form.username || !/^[a-zA-Z0-9_.\-]{3,32}$/.test(form.username)) return setErr("Username must be 3-32 chars (letters, digits, . _ -)");
     if (!form.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return setErr("Valid email required");
-    if (!["admin", "security"].includes(form.role)) return setErr("Invalid role");
     if (form.password.length < 8) return setErr("Password must be at least 8 characters");
     if (!/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) return setErr("Password must contain letters and digits");
     if (form.password !== form.confirm) return setErr("Passwords do not match");
-    if (!idFile) return setErr("General Security ID image is required");
+    if (!idFile) return setErr("A sample ID image is required");
 
     setBusy(true);
     try {
@@ -67,7 +66,6 @@ export default function SignupScreen() {
         password: form.password,
         full_name: form.full_name.trim(),
         email: form.email.trim().toLowerCase(),
-        role: form.role,
         language,
         idImage: idFile,
       });
@@ -129,15 +127,6 @@ export default function SignupScreen() {
             onFocus={focusBorder} onBlur={blurBorder} />
         </div>
 
-        <label style={{ ...lbl, marginTop: 14 }}>Role</label>
-        <div style={wrap}>
-          <Briefcase size={16} style={ic} />
-          <select value={form.role} onChange={set("role")} style={{ ...inp, appearance: "none", cursor: "pointer" }}>
-            <option value="security">Security</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-
         <label style={{ ...lbl, marginTop: 14 }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <Globe size={13} /> Preferred Language
@@ -185,7 +174,7 @@ export default function SignupScreen() {
 
         <label style={{ ...lbl, marginTop: 14 }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Contact size={13} /> General Security ID Image
+            <Contact size={13} /> Sample ID Image (demo: do not upload a real ID)
           </span>
         </label>
 
@@ -233,7 +222,7 @@ export default function SignupScreen() {
       </div>
 
       <p style={{ color: "#475569", fontSize: 13, marginTop: 24, position: "relative", zIndex: 1 }}>
-        © 2025 Lebanese General Security
+        Student capstone demo · Not an official General Security service
       </p>
     </div>
   );

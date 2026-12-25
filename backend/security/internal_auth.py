@@ -12,13 +12,14 @@ tracking events to a publicly-hosted backend.
 Configuration (env var, set on Render and the AI host):
     INTERNAL_API_KEY=<long-random-string>
 
-If the env var is empty/missing, the check is disabled (dev convenience).
-In production deployment, ALWAYS set this. The check uses constant-time
+If the env var is empty, any caller is accepted in development. With
+ENVIRONMENT=production, ingest is refused until it is set. The check uses constant-time
 comparison to avoid timing-attack leakage.
 """
 import os
 import hmac
 from fastapi import Header, HTTPException, status
+from config.settings import ENVIRONMENT
 
 INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "").strip()
 
@@ -27,7 +28,7 @@ def require_internal_auth(x_internal_auth: str = Header(default=None)):
     """FastAPI dependency for AI ingest endpoints.
 
     Behavior:
-      - If INTERNAL_API_KEY env var is empty → no check (dev mode, accept any caller)
+      - If INTERNAL_API_KEY is empty → accept any caller in development, refuse in production
       - Otherwise, the request must include header `X-Internal-Auth: <secret>`
         with a value matching INTERNAL_API_KEY. Constant-time compare.
 
@@ -35,8 +36,12 @@ def require_internal_auth(x_internal_auth: str = Header(default=None)):
     so callers can inject the dep without unused-arg warnings).
     """
     if not INTERNAL_API_KEY:
+        if ENVIRONMENT == "production":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Ingest is not configured",
+            )
         # Dev mode — no internal key configured. Accept any caller.
-        # Production deployments must set INTERNAL_API_KEY.
         return None
 
     if not x_internal_auth:

@@ -137,16 +137,28 @@ async def update_password(username: str, new_hash: str) -> bool:
     return res.modified_count > 0
 
 
-async def set_verification(username: str, code: str, expires: datetime) -> bool:
+async def set_verification(username: str, code: Optional[str], expires: Optional[datetime]) -> bool:
     if not isinstance(username, str):
         return False
     db = get_db()
     res = await db[USERS].update_one(
         {"username": username.strip().lower()},
         {"$set": {"verification_code": code, "verification_expires": expires,
+                  "verification_failures": 0,
                   "updated_at": datetime.now(timezone.utc)}},
     )
     return res.modified_count > 0
+
+
+async def count_verification_failure(username: str) -> int:
+    """Count a wrong code and return the new total (atomic, so parallel guesses all count)."""
+    from pymongo import ReturnDocument
+    res = await get_db()[USERS].find_one_and_update(
+        {"username": username.strip().lower()},
+        {"$inc": {"verification_failures": 1}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return (res or {}).get("verification_failures", 0)
 
 
 async def mark_email_verified(username: str) -> bool:
