@@ -8,6 +8,8 @@ Senior capstone project · Beirut Arab University · Team of 4 · **Graded A-**
 
 ![AAR operations dashboard](docs/screenshots/dashboard.png)
 
+*Live people counts from the YOLOv8 detector, running on a public sample video in place of an airport camera.*
+
 ---
 
 ## The Problem
@@ -18,9 +20,9 @@ Security queues at busy airports are hard to predict. Staff often find out a zon
 
 AAR gives airport security one real-time operations view:
 
-- **Live queue monitoring** across 5 zones using YOLOv8 person detection
+- **Live queue monitoring** with YOLOv8 person detection, on a dashboard covering 5 zones
 - **Instant alerts** pushed over WebSockets, with a clear incident lifecycle
-- **Queue and wait-time prediction** to help staff act before queues build up
+- **Queue and wait-time estimates**, projected from recent readings, to help staff act before queues build up
 - **Trilingual interface** (English, Arabic, French) with role-based access for admins and security staff
 
 ## My Role
@@ -35,7 +37,7 @@ AAR gives airport security one real-time operations view:
 ## Key Features
 
 **Monitoring**
-- Operational dashboard with KPIs, zone status, live queue chart and passenger satisfaction
+- Operational dashboard with KPIs, zone status, live queue chart and a passenger satisfaction estimate based on wait time
 - Live detection from a connected camera, with demo footage for the other zones. Designed to scale to airport CCTV
 
 **Alerts & Incidents**
@@ -44,14 +46,16 @@ AAR gives airport security one real-time operations view:
 - Full audit log of every privileged action
 
 **Analytics & Reporting**
-- Historical analysis, queue prediction and wait-time prediction
+- Historical analysis, with short-term queue and wait-time projections
 - Daily, weekly and monthly reports exported as PDF
 
-**Security**
-- bcrypt + JWT authentication, role-based access control, account lockout and rate limiting
-- Multi-layer upload validation, NoSQL injection guards and XSS protection
-
 ## Screenshots
+
+**Person detection.** The boxes, count and confidence scores come from the project's own detector. Footage: OpenCV's `vtest.avi` sample video.
+
+![YOLOv8 detecting nine people](docs/screenshots/detection.png)
+
+The screens below use generated demo data.
 
 | Alerts & incidents | Analytics & predictions |
 |---|---|
@@ -72,6 +76,16 @@ AAR gives airport security one real-time operations view:
 | Real-time | WebSockets |
 | Reporting | ReportLab (PDF) |
 
+## Security
+
+- **Sign-in:** bcrypt password hashing, 60-minute JWT sessions, account lockout and rate limiting
+- **Access:** every route that returns operational data needs a login, and admin actions need the admin role
+- **AI module:** detections are only accepted with a shared key in production
+- **Input:** typed validation, NoSQL operator blocking, HTML stripping and checked image uploads
+- **Audit:** logins, account changes, alerts and reports are logged with passwords and tokens removed
+
+Known gaps, such as no multi-factor login, are listed in [Limitations & Future Work](docs/LIMITATIONS_AND_FUTURE_WORK.md).
+
 ## Documentation
 
 | Document | Purpose |
@@ -87,7 +101,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-They cover who can create accounts, code guessing, weak secrets and error messages. No database is needed.
+They cover which routes need a login, who can create accounts, code guessing, weak secrets and error messages. No database is needed.
 
 ## Run It Locally
 

@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from config.db import get_db
 from backend.models.schemas import QueueData
 from backend.services.queue_service import get_queue_history, process_queue_data
+from backend.security.deps import get_current_session
 from backend.security.internal_auth import require_internal_auth
 
 router = APIRouter(prefix="/api/queue", tags=["queue"])
@@ -35,13 +36,14 @@ async def ingest_queue_data(data: QueueIngest, _auth=Depends(require_internal_au
 async def list_queue_data(
     zone: str = Query(None),
     hours: int = Query(1, ge=1, le=24),
+    _session: dict = Depends(get_current_session),
 ):
     docs = await get_queue_history(zone=zone, hours=hours)
     return [QueueData(**doc).model_dump(by_alias=False) for doc in docs]
 
 
 @router.get("/current")
-async def current_queue_status():
+async def current_queue_status(_session: dict = Depends(get_current_session)):
     """Get current status per zone."""
     db = get_db()
     cursor = db.zone_status.find({})

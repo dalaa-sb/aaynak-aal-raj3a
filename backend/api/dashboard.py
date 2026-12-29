@@ -1,13 +1,14 @@
 """Dashboard summary endpoint — MongoDB version."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from config.db import get_db
 from backend.models.schemas import AlertOut, QueueData, ZoneStatusOut
+from backend.security.deps import get_current_session
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
 
 @router.get("/summary")
-async def dashboard_summary():
+async def dashboard_summary(_session: dict = Depends(get_current_session)):
     db = get_db()
 
     # Active alert count — respects the incident lifecycle: anything in

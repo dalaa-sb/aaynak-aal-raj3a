@@ -3,7 +3,7 @@ import { API_BASE } from "./config";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 // ─── Auth helpers ─────────────────────────────────────────
-function getToken() {
+export function getToken() {
   try { const u = JSON.parse(sessionStorage.getItem("aar_user") || "null"); return u?.token || null; }
   catch { return null; }
 }
@@ -125,33 +125,25 @@ export async function logout() {
 
 // ─── DASHBOARD / ALERTS / ETC. ────────────────────────────
 export async function fetchDashboardSummary() {
-  const r = await fetch(`${API_BASE}/api/dashboard/summary`);
+  const r = await fetch(`${API_BASE}/api/dashboard/summary`, { headers: authHeaders() });
   if (!r.ok) throw new Error("Failed to fetch summary");
   return r.json();
 }
 
 export async function fetchAlerts(limit = 50) {
-  const r = await fetch(`${API_BASE}/api/alerts/?limit=${limit}`);
+  const r = await fetch(`${API_BASE}/api/alerts/?limit=${limit}`, { headers: authHeaders() });
   if (!r.ok) throw new Error("Failed to fetch alerts");
   return r.json();
 }
 
 export async function acknowledgeAlert(id) {
-  const r = await fetch(`${API_BASE}/api/alerts/${id}/acknowledge`, { method: "PATCH" });
+  const r = await fetch(`${API_BASE}/api/alerts/${id}/acknowledge`, { method: "PATCH", headers: authHeaders() });
   if (!r.ok) throw new Error("Failed to acknowledge");
   return r.json();
 }
 
-export async function createAlert(data) {
-  const r = await fetch(`${API_BASE}/api/alerts/`, {
-    method: "POST", headers: JSON_HEADERS, body: JSON.stringify(data),
-  });
-  if (!r.ok) throw new Error("Failed to create alert");
-  return r.json();
-}
-
 export async function fetchQueueCurrent() {
-  const r = await fetch(`${API_BASE}/api/queue/current`);
+  const r = await fetch(`${API_BASE}/api/queue/current`, { headers: authHeaders() });
   if (!r.ok) throw new Error("Failed");
   return r.json();
 }
@@ -159,13 +151,13 @@ export async function fetchQueueCurrent() {
 export async function fetchQueueHistory(zone, hours = 1) {
   const p = new URLSearchParams({ hours });
   if (zone) p.set("zone", zone);
-  const r = await fetch(`${API_BASE}/api/queue/?${p}`);
+  const r = await fetch(`${API_BASE}/api/queue/?${p}`, { headers: authHeaders() });
   if (!r.ok) throw new Error("Failed");
   return r.json();
 }
 
 export async function fetchTrackingEvents(limit = 100) {
-  const r = await fetch(`${API_BASE}/api/tracking/?limit=${limit}`);
+  const r = await fetch(`${API_BASE}/api/tracking/?limit=${limit}`, { headers: authHeaders() });
   if (!r.ok) throw new Error("Failed");
   return r.json();
 }
@@ -250,7 +242,7 @@ export async function updateAlertStatus(id, status, notes = null) {
 }
 
 export async function fetchStatusCodes() {
-  const r = await fetch(`${API_BASE}/api/alerts/statuses`);
+  const r = await fetch(`${API_BASE}/api/alerts/statuses`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }

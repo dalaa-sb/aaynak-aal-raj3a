@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from backend.models.schemas import AlertCreate, IncidentStatusUpdate
 from backend.services import alert_service, audit_service
 from backend.security.deps import get_current_session, require_admin
+from backend.security.internal_auth import require_internal_auth
 from config.db import get_db
 from datetime import datetime, timezone
 
@@ -30,6 +31,7 @@ async def list_alerts(
     unacknowledged_only: bool = Query(False),
     status: Optional[str] = Query(None, max_length=32),
     severity: Optional[str] = Query(None, max_length=16),
+    _session: dict = Depends(get_current_session),
 ):
     docs = await alert_service.get_alerts(
         limit=limit, unacknowledged_only=unacknowledged_only,
@@ -39,9 +41,8 @@ async def list_alerts(
 
 
 @router.post("/")
-async def post_alert(alert: AlertCreate, request: Request):
-    """Public endpoint used by the AI module — kept open for the AI process to push alerts.
-    In production we'd add an internal API key here."""
+async def post_alert(alert: AlertCreate, request: Request, _auth=Depends(require_internal_auth)):
+    """For the AI module only. Protected by the X-Internal-Auth header in production."""
     doc = await alert_service.create_alert(alert)
     await audit_service.log_action(
         action="alert.created",
@@ -112,7 +113,7 @@ async def change_alert_status(
 
 
 @router.get("/statuses")
-async def list_status_codes():
+async def list_status_codes(_session: dict = Depends(get_current_session)):
     """Public list of status codes for the frontend filter UI."""
     from backend.models.schemas import INCIDENT_STATUSES
     return {"statuses": INCIDENT_STATUSES}

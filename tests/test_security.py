@@ -95,3 +95,26 @@ def test_health_does_not_reveal_database_errors(client, monkeypatch):
     monkeypatch.setattr("server.get_db", broken)
     response = client.get("/health")
     assert response.json() == {"status": "error", "database": "unavailable"}
+
+
+@pytest.mark.parametrize("path", [
+    "/api/dashboard/summary", "/api/alerts/", "/api/alerts/statuses", "/api/queue/",
+    "/api/queue/current", "/api/tracking/", "/api/tracking/zones", "/api/map/zones",
+    "/api/reports/", "/api/settings/", "/api/audit/", "/api/auth/users",
+])
+def test_operational_data_needs_a_login(client, path):
+    assert client.get(path).status_code == 401
+
+
+def test_signed_in_staff_can_read_operational_data(client):
+    token, _ = create_session_token(username="officer1", role="security")
+    headers = {"Authorization": f"Bearer {token}"}
+    for path in ("/api/alerts/", "/api/queue/current", "/api/tracking/zones"):
+        assert client.get(path, headers=headers).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/alerts/", "/api/queue/ingest", "/api/tracking/ingest"])
+def test_only_the_ai_module_can_post_detections(client, monkeypatch, path):
+    monkeypatch.setattr(internal_auth, "INTERNAL_API_KEY", "ai-key")
+    assert client.post(path, json={}).status_code == 401
+    assert client.post(path, json={}, headers={"X-Internal-Auth": "wrong"}).status_code == 403

@@ -15,7 +15,8 @@ export default function useDashboardData() {
       setSummary(s);
       setAlerts(a);
       setLastUpdate(new Date());
-      setQueueHistory(
+      // Past queue alerts only fill the chart until live readings arrive
+      setQueueHistory((live) => live.length ? live :
         a.filter((x) => x.value != null && x.alert_type?.includes("queue"))
           .slice(0, 30).reverse()
           .map((x) => ({

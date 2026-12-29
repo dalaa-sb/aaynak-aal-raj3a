@@ -17,7 +17,7 @@ backed by code in the repository.
 - Session tokens: 60 min expiration
 - Reset tokens: 15 min expiration, single-use (jti tracked in DB)
 - `expected_type` claim prevents using a reset token as a session token (and vice versa)
-- Tokens travel in `Authorization: Bearer <jwt>` header — never query strings (avoids leaking via webserver logs, browser history, referer)
+- Tokens travel in the `Authorization: Bearer <jwt>` header. The one exception is the `/ws` WebSocket, which takes `?token=` because browsers can't set headers there
 - A missing, short or example `JWT_SECRET` is never used: production refuses to start, development uses a random one
 
 ### Account lockout
@@ -49,6 +49,8 @@ backed by code in the repository.
 - Public sign-up creates `security` accounts only; admins are created with `seed_admin.py` on the server
 - Roles defined as `Literal["admin", "security"]` in Pydantic schemas (whitelist)
 - Backend dependency `require_admin` / `require_role(["admin", ...])` enforced on every protected endpoint
+- Every route that returns operational data (dashboard, alerts, queues, tracking, reports) needs a signed-in user
+- The AI module posts alerts, queue counts and tracking events with a shared key (`X-Internal-Auth`); without that key set, production refuses them
 - JWT carries the role claim — frontend sessionStorage is **hint-only**
 - Frontend `ProtectedRoute` component is UX, not security authority — backend re-validates on every request
 - Role re-checked from token on each call (cannot be modified client-side)

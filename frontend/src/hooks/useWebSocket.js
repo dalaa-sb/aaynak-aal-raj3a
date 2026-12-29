@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { WS_URL } from "../services/config";
+import { getToken } from "../services/api";
 
 /**
  * WebSocket connection hook with auth.
@@ -18,8 +19,9 @@ export default function useWebSocket(onMessage) {
 
   useEffect(() => {
     let timer;
+    let stopped = false;
     const connect = () => {
-      const token = sessionStorage.getItem("token");
+      const token = getToken();
       // If user is not logged in, don't even try to connect. The reconnect
       // loop will retry on each tick and pick up the token once it appears.
       if (!token) {
@@ -30,6 +32,7 @@ export default function useWebSocket(onMessage) {
       const ws = new WebSocket(url);
       ws.onopen  = () => setConnected(true);
       ws.onclose = (e) => {
+        if (stopped) return;
         setConnected(false);
         if (e.code === 1008) {
           // Auth rejection — token was rejected by the server. The user's
@@ -43,7 +46,7 @@ export default function useWebSocket(onMessage) {
       wsRef.current = ws;
     };
     connect();
-    return () => { clearTimeout(timer); wsRef.current?.close(); };
+    return () => { stopped = true; clearTimeout(timer); wsRef.current?.close(); };
   }, []);
 
   return { connected };

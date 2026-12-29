@@ -5,6 +5,7 @@ from typing import Optional
 from config.db import get_db
 from backend.models.schemas import TrackingData
 from backend.services.tracking_service import get_tracking_events, log_tracking_event
+from backend.security.deps import get_current_session
 from backend.security.internal_auth import require_internal_auth
 
 router = APIRouter(prefix="/api/tracking", tags=["tracking"])
@@ -39,13 +40,14 @@ async def list_tracking_events(
     zone: str = Query(None),
     track_id: str = Query(None),
     limit: int = Query(100, le=500),
+    _session: dict = Depends(get_current_session),
 ):
     docs = await get_tracking_events(zone=zone, track_id=track_id, limit=limit)
     return [TrackingData(**doc).model_dump(by_alias=False) for doc in docs]
 
 
 @router.get("/zones")
-async def zone_occupancy():
+async def zone_occupancy(_session: dict = Depends(get_current_session)):
     """Current occupancy per zone."""
     db = get_db()
     cursor = db.zone_status.find({})

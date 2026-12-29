@@ -70,14 +70,13 @@ A clear view of what is built, what is prototype, and what comes next.
 - A `docker-compose.yml` with backend + frontend + MongoDB would simplify cross-machine demos
 
 ### Automated tests
-- We have manual security primitive tests (14 passed) and ad-hoc API verification
-- Pytest suite for routes, RBAC enforcement, lifecycle transitions, audit log writes — all listed in the requirements but not yet implemented
+- Pytest covers sign-up, email codes, secrets and which routes need a login, and runs on every push
+- Still to add: incident lifecycle transitions, audit log writes and the frontend
 
 ## Known security caveats
 
 - **No HTTPS / TLS termination** in the dev setup. Production needs a reverse proxy (nginx/Caddy) with valid cert.
-- **WebSocket has no auth.** The `/ws` endpoint accepts any connection. For production: send the JWT in the connection query or first message, validate, drop unauthenticated connections.
-- **AI module endpoint (`POST /api/alerts/`) is open** to allow the AI process to push alerts. For production: add an internal API key in a `X-Internal-Auth` header.
+- **The WebSocket token travels in the URL.** `/ws` needs a valid session token, but browsers can't set headers on a WebSocket, so it is sent as `?token=` and may appear in server logs. For production: use a short-lived, single-use ticket instead.
 
 ## Roadmap
 
