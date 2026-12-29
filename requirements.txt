@@ -18,6 +18,8 @@ slowapi==0.1.10
 bleach==6.4.0
 Pillow==13.0.0
 reportlab==5.2.0
+arabic-reshaper==3.1.0
+python-bidi==0.6.12
 
 # ─── AI / Computer Vision ─────────
 ultralytics==8.4.265

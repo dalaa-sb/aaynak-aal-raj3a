@@ -9,7 +9,6 @@ Produces a clean, professional, multi-section PDF with:
 """
 from io import BytesIO
 from datetime import datetime
-from xml.sax.saxutils import escape  # Paragraph() reads its text as markup
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch, mm
@@ -20,6 +19,14 @@ from reportlab.platypus import (
     HRFlowable,
 )
 
+from backend.services.pdf_text import draw_line, paragraph
+
+
+# ─── Layout ───────────────────────────────────────────────
+MARGIN = 20 * mm
+FRAME_PADDING = 6  # ReportLab adds this inside the margins
+TEXT_WIDTH = A4[0] - 2 * (MARGIN + FRAME_PADDING)
+CELL_PADDING = 6
 
 # ─── Brand colors ─────────────────────────────────────────
 BRAND_DARK = colors.HexColor("#0a0f1a")
@@ -46,7 +53,7 @@ def _styles():
         "h2": ParagraphStyle(
             "h2", parent=base["Heading2"],
             fontName="Helvetica-Bold", fontSize=13, textColor=BRAND_BLUE,
-            spaceBefore=14, spaceAfter=6,
+            spaceBefore=14, spaceAfter=6, keepWithNext=True,
         ),
         "summary": ParagraphStyle(
             "summary", parent=base["Normal"],
@@ -62,10 +69,14 @@ def _styles():
             "small", parent=base["Normal"],
             fontName="Helvetica", fontSize=8.5, textColor=TEXT_MUTED, leading=11,
         ),
+        "cell": ParagraphStyle(
+            "cell", parent=base["Normal"],
+            fontName="Helvetica", fontSize=8.5, textColor=TEXT_PRIMARY, leading=11,
+        ),
         "label": ParagraphStyle(
             "label", parent=base["Normal"],
             fontName="Helvetica-Bold", fontSize=8.5, textColor=TEXT_MUTED,
-            leading=11,
+            leading=11, keepWithNext=True,
         ),
     }
     return styles
@@ -77,14 +88,14 @@ def _on_page(canvas, doc):
     canvas.setFont("Helvetica", 8)
     canvas.setFillColor(TEXT_MUTED)
     page_num = f"Page {canvas.getPageNumber()}"
-    canvas.drawRightString(A4[0] - 20 * mm, 12 * mm, page_num)
-    canvas.drawString(20 * mm, 12 * mm, "AAR — عينك عالرجعة · Confidential")
+    canvas.drawRightString(A4[0] - MARGIN, 12 * mm, page_num)
+    draw_line(canvas, MARGIN, 12 * mm, "AAR — عينك عالرجعة · Confidential", "Helvetica", 8)
     canvas.restoreState()
 
 
 def _kv_table(rows, styles):
     """Two-column key-value table."""
-    data = [[Paragraph(k, styles["label"]), Paragraph(escape(str(v)), styles["body"])] for k, v in rows]
+    data = [[Paragraph(k, styles["label"]), paragraph(v, styles["body"], 4.0 * inch - 8)] for k, v in rows]
     t = Table(data, colWidths=[1.5 * inch, 4.0 * inch])
     t.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -96,9 +107,12 @@ def _kv_table(rows, styles):
     return t
 
 
-def _data_table(headers, rows, col_widths=None, styles=None):
+def _data_table(headers, rows, col_widths, styles):
     """Header + data table with alternating row colors."""
-    table_data = [headers] + rows
+    table_data = [headers] + [
+        [paragraph(cell, styles["cell"], width - 2 * CELL_PADDING) for cell, width in zip(row, col_widths)]
+        for row in rows
+    ]
     t = Table(table_data, colWidths=col_widths, repeatRows=1)
     style_cmds = [
         ("BACKGROUND", (0, 0), (-1, 0), BRAND_BLUE),
@@ -108,12 +122,9 @@ def _data_table(headers, rows, col_widths=None, styles=None):
         ("ALIGN", (0, 0), (-1, 0), "LEFT"),
         ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
         ("TOPPADDING", (0, 0), (-1, 0), 6),
-        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-        ("FONTSIZE", (0, 1), (-1, -1), 8.5),
-        ("TEXTCOLOR", (0, 1), (-1, -1), TEXT_PRIMARY),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), CELL_PADDING),
+        ("RIGHTPADDING", (0, 0), (-1, -1), CELL_PADDING),
         ("TOPPADDING", (0, 1), (-1, -1), 4),
         ("BOTTOMPADDING", (0, 1), (-1, -1), 4),
     ]
@@ -135,12 +146,12 @@ def _render_section_data(data: dict, styles):
         sev_rows = [[k.upper(), str(v)] for k, v in data.get("by_severity", {}).items()]
         if sev_rows:
             flow.append(Paragraph("By Severity", styles["label"]))
-            flow.append(_data_table(["Severity", "Count"], sev_rows, [3 * inch, 1.5 * inch]))
+            flow.append(_data_table(["Severity", "Count"], sev_rows, [3 * inch, 1.5 * inch], styles))
             flow.append(Spacer(1, 8))
         zone_rows = [[k.replace("_", " ").title(), str(v)] for k, v in data.get("by_zone", {}).items()]
         if zone_rows:
             flow.append(Paragraph("By Zone (Top 5)", styles["label"]))
-            flow.append(_data_table(["Zone", "Alert Count"], zone_rows, [3 * inch, 1.5 * inch]))
+            flow.append(_data_table(["Zone", "Alert Count"], zone_rows, [3 * inch, 1.5 * inch], styles))
 
     elif t == "queue_zones":
         rows = [[z.replace("_", " ").title(), str(v.get("avg", 0)), str(v.get("peak", 0))]
@@ -148,14 +159,14 @@ def _render_section_data(data: dict, styles):
         if rows:
             flow.append(_data_table(
                 ["Zone", "Avg Occupancy", "Peak"], rows,
-                [2.5 * inch, 1.5 * inch, 1.0 * inch]
+                [2.5 * inch, 1.5 * inch, 1.0 * inch], styles,
             ))
 
     elif t == "suspicious_breakdown":
         type_rows = [[k, str(v)] for k, v in data.get("by_type", {}).items()]
         if type_rows:
             flow.append(Paragraph("By Activity Type", styles["label"]))
-            flow.append(_data_table(["Activity", "Count"], type_rows, [3.5 * inch, 1.0 * inch]))
+            flow.append(_data_table(["Activity", "Count"], type_rows, [3.5 * inch, 1.0 * inch], styles))
             flow.append(Spacer(1, 8))
 
         items = data.get("items", [])
@@ -169,13 +180,13 @@ def _render_section_data(data: dict, styles):
                 rows.append([
                     ts,
                     it.get("zone", "-").replace("_", " "),
-                    it.get("activity_type", "-")[:30],
-                    (it.get("reported_by") or "-")[:14],
-                    (it.get("notes") or "-")[:40],
+                    it.get("activity_type", "-"),
+                    (it.get("reported_by") or "-"),
+                    (it.get("notes") or "-"),
                 ])
             flow.append(_data_table(
                 ["Time", "Zone", "Activity", "Reporter", "Notes"], rows,
-                [1.1 * inch, 1.0 * inch, 1.5 * inch, 0.9 * inch, 1.5 * inch],
+                [1.2 * inch, 0.9 * inch, 1.6 * inch, 1.0 * inch, 1.9 * inch], styles,
             ))
 
     elif t == "alert_list":
@@ -188,15 +199,15 @@ def _render_section_data(data: dict, styles):
             rows.append([
                 ts,
                 (it.get("severity") or "-").upper(),
-                it.get("zone", "-").replace("_", " ")[:18],
-                (it.get("alert_type") or "-").replace("_", " ")[:18],
-                "✓" if it.get("acknowledged") else "—",
-                (it.get("message") or "-")[:38],
+                it.get("zone", "-").replace("_", " "),
+                (it.get("alert_type") or "-").replace("_", " "),
+                "Yes" if it.get("acknowledged") else "No",
+                (it.get("message") or "-"),
             ])
         if rows:
             flow.append(_data_table(
                 ["Time", "Severity", "Zone", "Type", "Ack", "Message"], rows,
-                [1.1 * inch, 0.7 * inch, 1.0 * inch, 1.0 * inch, 0.4 * inch, 1.8 * inch],
+                [1.2 * inch, 0.8 * inch, 0.9 * inch, 1.1 * inch, 0.5 * inch, 2.1 * inch], styles,
             ))
 
     return flow
@@ -207,7 +218,7 @@ def render_report_pdf(report: dict) -> bytes:
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4,
-        leftMargin=20 * mm, rightMargin=20 * mm,
+        leftMargin=MARGIN, rightMargin=MARGIN,
         topMargin=18 * mm, bottomMargin=20 * mm,
         title=report.get("title", "Operations Report"),
         author="AAR System",
@@ -216,8 +227,10 @@ def render_report_pdf(report: dict) -> bytes:
     flow = []
 
     # Header
-    flow.append(Paragraph(escape(report.get("title", "Operations Report")), styles["title"]))
-    flow.append(Paragraph("AAR — عينك عالرجعة · Beirut–Rafic Hariri International Airport", styles["subtitle"]))
+    flow.append(paragraph(report.get("title", "Operations Report"), styles["title"], TEXT_WIDTH))
+    flow.append(paragraph(
+        "AAR — عينك عالرجعة · Beirut–Rafic Hariri International Airport", styles["subtitle"], TEXT_WIDTH,
+    ))
     flow.append(HRFlowable(width="100%", thickness=0.6, color=BRAND_BLUE, spaceBefore=0, spaceAfter=10))
 
     # Metadata
@@ -236,13 +249,13 @@ def render_report_pdf(report: dict) -> bytes:
 
     # Executive Summary
     flow.append(Paragraph("Executive Summary", styles["h2"]))
-    flow.append(Paragraph(escape(report.get("summary", "No summary available.")), styles["summary"]))
+    flow.append(paragraph(report.get("summary", "No summary available."), styles["summary"], TEXT_WIDTH))
 
     # Sections
     for sec in report.get("sections", []):
-        flow.append(Paragraph(escape(sec.get("heading", "Section")), styles["h2"]))
+        flow.append(paragraph(sec.get("heading", "Section"), styles["h2"], TEXT_WIDTH))
         if sec.get("content"):
-            flow.append(Paragraph(escape(sec["content"]), styles["body"]))
+            flow.append(paragraph(sec["content"], styles["body"], TEXT_WIDTH))
             flow.append(Spacer(1, 4))
         sub_flow = _render_section_data(sec.get("data") or {}, styles)
         for f in sub_flow:
