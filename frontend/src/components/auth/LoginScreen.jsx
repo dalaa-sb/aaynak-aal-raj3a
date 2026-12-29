@@ -16,12 +16,12 @@ const inputStyle = {
 };
 
 export default function LoginScreen() {
+  const { login: setUser, sessionEnded } = useAuth();
+  const { t, setLang } = useI18n();
   const [u, setU] = useState("");
   const [p, setP] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(sessionEnded ? t("auth.sessionEnded") : "");
   const [busy, setBusy] = useState(false);
-  const { login: setUser } = useAuth();
-  const { setLang } = useI18n();
   const nav = useNavigate();
 
   const submit = async () => {

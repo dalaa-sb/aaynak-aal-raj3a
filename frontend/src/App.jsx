@@ -22,7 +22,7 @@ function AuthedApp() {
   const data = useDashboardData();
   return (
     <Routes>
-      <Route element={<AppLayout wsConnected={data.wsConnected} />}>
+      <Route element={<AppLayout wsConnected={data.wsConnected} stale={data.stale} lastUpdate={data.lastUpdate} />}>
         <Route path="/dashboard" element={<ProtectedRoute roles={["admin","security"]}><DashboardPage data={data} /></ProtectedRoute>} />
         <Route path="/cameras" element={<ProtectedRoute roles={["admin","security"]}><CamerasPage data={data} /></ProtectedRoute>} />
         <Route path="/alerts" element={<ProtectedRoute roles={["admin","security"]}><AlertsPage data={data} /></ProtectedRoute>} />

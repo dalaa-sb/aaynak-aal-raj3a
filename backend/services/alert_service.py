@@ -180,6 +180,10 @@ async def update_status(alert_id: str, new_status: str, *, actor: str, notes: Op
     return await db.alerts.find_one({"_id": oid})
 
 
+def _iso(value):
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
 def serialize_alert(doc: dict) -> dict:
     """Convert mongo alert doc to JSON-safe dict including history timestamps."""
     if not doc:
@@ -199,14 +203,15 @@ def serialize_alert(doc: dict) -> dict:
     }
     for f in ("created_at", "acknowledged_at", "investigating_at", "resolved_at"):
         v = doc.get(f)
-        out[f] = v.isoformat() if isinstance(v, datetime) else v
+        out[f] = _iso(v)
     history = doc.get("status_history") or []
     out["status_history"] = [
         {
             "status": h.get("status"),
-            "by": h.get("by"),
+            # Older bulk dismissals were saved as actor/ts
+            "by": h.get("by") or h.get("actor"),
             "notes": h.get("notes"),
-            "at": h["at"].isoformat() if isinstance(h.get("at"), datetime) else h.get("at"),
+            "at": _iso(h.get("at") or h.get("ts")),
         }
         for h in history
     ]

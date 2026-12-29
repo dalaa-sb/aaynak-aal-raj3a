@@ -4,7 +4,6 @@ import asyncio
 import pytest
 
 from backend.security import internal_auth
-from backend.security.tokens import create_session_token
 from config.settings import is_weak_secret, load_jwt_secret
 
 EXAMPLE_SECRET = "replace_with_secure_64_character_secret_generated_via_token_hex_32"
@@ -30,9 +29,8 @@ def test_public_signup_creates_security_staff(signup, db):
     assert user(db)["role"] == "security"
 
 
-def test_security_staff_cannot_use_admin_endpoints(client):
-    token, _ = create_session_token(username="officer1", role="security")
-    response = client.get("/api/auth/users", headers={"Authorization": f"Bearer {token}"})
+def test_security_staff_cannot_use_admin_endpoints(client, sign_in):
+    response = client.get("/api/auth/users", headers=sign_in("officer1", "security"))
     assert response.status_code == 403
 
 
@@ -106,9 +104,8 @@ def test_operational_data_needs_a_login(client, path):
     assert client.get(path).status_code == 401
 
 
-def test_signed_in_staff_can_read_operational_data(client):
-    token, _ = create_session_token(username="officer1", role="security")
-    headers = {"Authorization": f"Bearer {token}"}
+def test_signed_in_staff_can_read_operational_data(client, sign_in):
+    headers = sign_in("officer1", "security")
     for path in ("/api/alerts/", "/api/queue/current", "/api/tracking/zones"):
         assert client.get(path, headers=headers).status_code == 200
 

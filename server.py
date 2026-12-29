@@ -3,24 +3,27 @@
 Run: python server.py
   or: uvicorn server:app --reload --host 0.0.0.0 --port 8000
 """
+import asyncio
 import logging
+import time
 from datetime import datetime
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from config.settings import API_HOST, API_PORT, CORS_ORIGINS, ALLOWED_HOSTS, ZONES
+from config.settings import API_HOST, API_PORT, CORS_ORIGINS, ALLOWED_HOSTS, ENVIRONMENT, ZONES
 from config.db import connect_db, close_db, get_db
 
 from backend.websocket.manager import ConnectionManager
 from backend.api import alerts, queue, tracking, auth, dashboard, reports, audit, health
 from backend.api import settings as settings_api
 from backend.services import alert_service, queue_service, tracking_service, user_service
-from backend.services import audit_service
+from backend.services import audit_service, session_service
 from backend.security.rate_limit import limiter
 
 logger = logging.getLogger(__name__)
@@ -30,6 +33,7 @@ ws_manager = ConnectionManager()
 alert_service.set_ws_manager(ws_manager)
 queue_service.set_ws_manager(ws_manager)
 tracking_service.set_ws_manager(ws_manager)
+auth.set_ws_manager(ws_manager)
 
 
 # ─── Seed zone_status collection ──────────────────────────
@@ -53,6 +57,7 @@ async def lifespan(app: FastAPI):
     await seed_zones()
     await user_service.ensure_indexes()
     await audit_service.ensure_indexes()
+    await session_service.ensure_indexes()
     print("🛫 Airport Monitor API running (MongoDB + secure auth)")
     yield
     await close_db()
@@ -65,6 +70,10 @@ app = FastAPI(
     description="Real-time airport monitoring with secure auth",
     version="3.0.0",
     lifespan=lifespan,
+    # The API reference is for development only
+    docs_url=None if ENVIRONMENT == "production" else "/docs",
+    redoc_url=None,
+    openapi_url=None if ENVIRONMENT == "production" else "/openapi.json",
 )
 
 # Rate limiter wiring
@@ -74,6 +83,19 @@ app.add_middleware(SlowAPIMiddleware)
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
     return JSONResponse(status_code=429, content={"detail": f"Too many requests. Limit: {exc.detail}"})
+
+@app.exception_handler(PyMongoError)
+async def database_error_handler(request: Request, exc: PyMongoError):
+    logger.error("Database error on %s %s", request.method, request.url.path, exc_info=exc)
+    return JSONResponse(status_code=503, content={"detail": "The database is not available. Please try again in a moment."})
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 # HTTP Host header attack protection — only respond to allowed hosts.
 # Without this, an attacker can craft a request with a malicious Host header
@@ -118,31 +140,33 @@ async def websocket_endpoint(websocket: WebSocket, token: str = None):
       4. On failure: close with 1008 (policy violation) so the client knows
          the connection was rejected for auth reasons (not a network error)
     """
-    from backend.security.tokens import decode_token
-
     # Validate token BEFORE accepting the connection
     if not token:
         await websocket.close(code=1008, reason="Missing token")
         return
-    payload = decode_token(token, expected_type="session")
-    if not payload:
+    session = await session_service.get_session(token)
+    if not session:
         await websocket.close(code=1008, reason="Invalid or expired token")
         return
 
-    # Optional: stash the username on the socket for future per-user filtering
-    # (current broadcasts go to all; this leaves a hook for later)
-    await ws_manager.connect(websocket)
+    await ws_manager.connect(websocket, session)
     try:
-        while True:
-            await websocket.receive_text()
+        # The feed ends when the session does
+        async with asyncio.timeout(session["exp"] - time.time()):
+            while True:
+                await websocket.receive_text()
+    except TimeoutError:
+        await websocket.close(code=1008, reason="Session expired")
     except WebSocketDisconnect:
+        pass
+    finally:
         ws_manager.disconnect(websocket)
 
 
 # ─── Health ─────────────────────────────────────────────
 @app.get("/")
 def root():
-    return {"service": "Airport AI Monitor", "database": "MongoDB", "status": "running", "docs": "/docs"}
+    return {"service": "Airport AI Monitor", "database": "MongoDB", "status": "running"}
 
 @app.get("/health")
 async def health():
@@ -157,4 +181,4 @@ async def health():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("server:app", host=API_HOST, port=API_PORT, reload=True)
+    uvicorn.run("server:app", host=API_HOST, port=API_PORT, reload=ENVIRONMENT != "production")

@@ -12,7 +12,7 @@ Reports API.
 """
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from io import BytesIO
 
@@ -93,7 +93,7 @@ async def submit_suspicious_report(
 
 
 @router.get("/suspicious")
-async def list_suspicious(session: dict = Depends(get_current_session), limit: int = 100):
+async def list_suspicious(session: dict = Depends(get_current_session), limit: int = Query(100, ge=1, le=500)):
     """List recent suspicious reports — visible to admin and security."""
     docs = await report_service.list_suspicious_reports(limit=limit)
     out = []

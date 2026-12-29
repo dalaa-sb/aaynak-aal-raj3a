@@ -1,7 +1,7 @@
 """Tracking data API routes — MongoDB version."""
 from fastapi import APIRouter, Query, Depends
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Literal, Optional
 from config.db import get_db
 from backend.models.schemas import TrackingData
 from backend.services.tracking_service import get_tracking_events, log_tracking_event
@@ -13,11 +13,11 @@ router = APIRouter(prefix="/api/tracking", tags=["tracking"])
 
 # ─── Ingest schema ────────────────────────────────────────
 class TrackingIngest(BaseModel):
-    track_id: str
-    camera_id: str
-    zone: str
-    event_type: str  # "enter", "exit", "loiter"
-    duration_seconds: Optional[float] = None
+    track_id: str = Field(..., min_length=1, max_length=64)
+    camera_id: str = Field(..., max_length=32, pattern=r"^[A-Za-z0-9_\-]+$")
+    zone: str = Field(..., max_length=32, pattern=r"^[A-Za-z0-9_\-]+$")
+    event_type: Literal["enter", "exit", "loiter"]
+    duration_seconds: Optional[float] = Field(None, ge=0)
 
 
 @router.post("/ingest")

@@ -119,7 +119,7 @@ async def delete_user(username: str) -> bool:
             from config.settings import UPLOAD_DIR
             img_path = (UPLOAD_DIR / img_rel).resolve()
             # Path-traversal safety: confirm the resolved path is still under UPLOAD_DIR
-            if str(img_path).startswith(str(UPLOAD_DIR.resolve())) and img_path.is_file():
+            if img_path.is_relative_to(UPLOAD_DIR.resolve()) and img_path.is_file():
                 img_path.unlink()
         except OSError:
             # Don't fail the user deletion just because a file cleanup failed
@@ -128,14 +128,21 @@ async def delete_user(username: str) -> bool:
     return True
 
 
+async def upgrade_password_hash(username: str, new_hash: str) -> None:
+    """Store a stronger hash of the same password. Sessions stay signed in."""
+    await get_db()[USERS].update_one({"username": username}, {"$set": {"password_hash": new_hash}})
+
+
 async def update_password(username: str, new_hash: str) -> bool:
+    """Set a new password and end every session that used the old one."""
     if not isinstance(username, str) or not isinstance(new_hash, str):
         return False
     db = get_db()
     res = await db[USERS].update_one(
         {"username": username.strip().lower()},
         {"$set": {"password_hash": new_hash, "updated_at": datetime.now(timezone.utc),
-                  "reset_token_jti": None, "failed_login_count": 0, "locked_until": None}},
+                  "reset_token_jti": None, "failed_login_count": 0, "locked_until": None},
+         "$inc": {"session_version": 1}},
     )
     return res.modified_count > 0
 

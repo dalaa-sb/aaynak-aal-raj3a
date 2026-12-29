@@ -14,7 +14,8 @@ backed by code in the repository.
 
 ### JWT tokens
 - HS256 signed with `JWT_SECRET` (must be 64+ hex chars from env)
-- Session tokens: 60 min expiration
+- Session tokens: 60 min expiration, checked against the database on every request
+- A session ends at once, and its live feed closes, when the user logs out, is deleted or gets a new password (`session_service.py`)
 - Reset tokens: 15 min expiration, single-use (jti tracked in DB)
 - `expected_type` claim prevents using a reset token as a session token (and vice versa)
 - Tokens travel in the `Authorization: Bearer <jwt>` header. The one exception is the `/ws` WebSocket, which takes `?token=` because browsers can't set headers there
@@ -51,9 +52,8 @@ backed by code in the repository.
 - Backend dependency `require_admin` / `require_role(["admin", ...])` enforced on every protected endpoint
 - Every route that returns operational data (dashboard, alerts, queues, tracking, reports) needs a signed-in user
 - The AI module posts alerts, queue counts and tracking events with a shared key (`X-Internal-Auth`); without that key set, production refuses them
-- JWT carries the role claim — frontend sessionStorage is **hint-only**
+- The role comes from the database on every request, so a role change applies at once — frontend sessionStorage is **hint-only**
 - Frontend `ProtectedRoute` component is UX, not security authority — backend re-validates on every request
-- Role re-checked from token on each call (cannot be modified client-side)
 
 ## 3. Input validation
 
@@ -125,7 +125,7 @@ Every privileged action is recorded to `audit_logs` collection:
 - Writer (`audit_service.log_action`) **never raises** — audit failure does not block the action being audited
 - `_redact()` strips sensitive keys (`password`, `new_password`, `password_hash`, `reset_token`, `verification_code`, `token`, `authorization`, `bearer`) from metadata before persistence
 - Long string values truncated at 500 chars
-- IP address: respects `X-Forwarded-For` if behind a proxy
+- IP address: taken from `X-Forwarded-For` if present, which a caller can fake (see the limitations)
 - User agent: truncated at 300 chars
 - Indexed on `(created_at desc)`, `(action, created_at)`, `(actor_username, created_at)` for fast filtering
 
@@ -140,6 +140,8 @@ Every privileged action is recorded to `audit_logs` collection:
 
 - `/api/health/` — public lightweight summary (no secrets)
 - `/api/health/details` — admin-only, includes config validation (mongo configured, JWT strength, CORS configured), but never reveals values
+- A database outage returns a plain 503 within about 8 seconds; the details go to the server log only
+- The API reference (`/docs`) is off in production
 - WebSocket connection status visible in the sidebar
 - System Health admin page polls every 30 seconds
 - All audit events queryable from the Audit Log admin page
@@ -152,6 +154,5 @@ The following are **intentionally not** in this version:
 - Multi-factor authentication
 - Hardware security key support
 - Key rotation automation for `JWT_SECRET`
-- Session revocation (JWT is stateless; logout discards client-side; for full revocation a blacklist would be added)
 
 These are documented in `LIMITATIONS_AND_FUTURE_WORK.md` along with how each would be added.

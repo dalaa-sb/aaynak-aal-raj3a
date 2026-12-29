@@ -22,7 +22,9 @@
     "language": "Language",
     "preview": "Preview",
     "download": "Download",
-    "details": "Details"
+    "details": "Details",
+    "staleSince": "Connection lost. These numbers are from {{time}} and may be out of date.",
+    "noConnection": "No connection to the server. Trying again..."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -211,7 +213,8 @@
     "signingIn": "Signing in...",
     "noAccount": "No account?",
     "createOne": "Create one",
-    "forgotPassword": "Forgot password?"
+    "forgotPassword": "Forgot password?",
+    "sessionEnded": "Your session has ended. Please sign in again."
   },
   "cameras": {
     "title": "Camera Network",

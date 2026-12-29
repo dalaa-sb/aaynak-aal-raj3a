@@ -10,6 +10,8 @@ Usage in any file:
 from motor.motor_asyncio import AsyncIOMotorClient
 from config.settings import MONGO_URL, MONGO_DB_NAME
 
+DB_TIMEOUT_MS = 8000
+
 # ─── Single global client (created once, reused forever) ──
 _client: AsyncIOMotorClient = None
 _db = None
@@ -18,7 +20,8 @@ _db = None
 async def connect_db():
     """Call once at startup. Creates the Motor client."""
     global _client, _db
-    _client = AsyncIOMotorClient(MONGO_URL)
+    # Without a time limit, requests hang for as long as the database does
+    _client = AsyncIOMotorClient(MONGO_URL, timeoutMS=DB_TIMEOUT_MS)
     _db = _client[MONGO_DB_NAME]
 
     # Verify connection

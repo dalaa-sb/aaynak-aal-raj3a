@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 from config.db import get_db
 from backend.models.schemas import AlertCreate
 from backend.services.alert_service import create_alert
-from config.settings import MAX_AREA_STAY_MINUTES, RESTRICTED_ZONE_RE_ENTRY_LIMIT, SUSPICIOUS_LOITER_MINUTES
+from backend.services.settings_service import get_system_thresholds
+from config.settings import RESTRICTED_ZONE_RE_ENTRY_LIMIT
 
 ws_manager = None
 def set_ws_manager(manager):
@@ -27,8 +28,10 @@ async def log_tracking_event(track_id: str, camera_id: str,
     }
     await db.tracking_events.insert_one(doc)
 
+    limits = await get_system_thresholds()
+
     # ─── Check loitering ──────────────────────────────────
-    if duration_seconds and duration_seconds / 60 > SUSPICIOUS_LOITER_MINUTES:
+    if duration_seconds and duration_seconds / 60 > limits["loiter_minutes"]:
         await create_alert(AlertCreate(
             camera_id=camera_id, zone=zone,
             alert_type="loitering", severity="high",
@@ -37,7 +40,7 @@ async def log_tracking_event(track_id: str, camera_id: str,
         ))
 
     # ─── Check overstay ───────────────────────────────────
-    if duration_seconds and duration_seconds / 60 > MAX_AREA_STAY_MINUTES:
+    if duration_seconds and duration_seconds / 60 > limits["max_stay_minutes"]:
         await create_alert(AlertCreate(
             camera_id=camera_id, zone=zone,
             alert_type="overstay", severity="critical",

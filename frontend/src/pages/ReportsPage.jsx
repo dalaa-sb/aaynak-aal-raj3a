@@ -36,8 +36,8 @@ export default function ReportsPage() {
     setLoading(true); setError("");
     try {
       const [rep, susp] = await Promise.all([
-        fetchReports().catch(() => []),
-        fetchSuspiciousReports().catch(() => []),
+        fetchReports(),
+        fetchSuspiciousReports(),
       ]);
       setReports(rep);
       setSuspicious(susp);

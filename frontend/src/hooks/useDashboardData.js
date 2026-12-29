@@ -7,6 +7,7 @@ export default function useDashboardData() {
   const [alerts, setAlerts] = useState([]);
   const [queueHistory, setQueueHistory] = useState([]);
   const [lastUpdate, setLastUpdate] = useState(null);
+  const [stale, setStale] = useState(false);  // the last refresh failed
   const tRef = useRef(null);
 
   const fetchData = useCallback(async () => {
@@ -14,6 +15,7 @@ export default function useDashboardData() {
       const [s, a] = await Promise.all([fetchDashboardSummary(), fetchAlerts(50)]);
       setSummary(s);
       setAlerts(a);
+      setStale(false);
       setLastUpdate(new Date());
       // Past queue alerts only fill the chart until live readings arrive
       setQueueHistory((live) => live.length ? live :
@@ -25,7 +27,10 @@ export default function useDashboardData() {
             zone: x.zone,
           }))
       );
-    } catch (e) { console.error("Fetch error:", e); }
+    } catch (e) {
+      console.error("Fetch error:", e);
+      setStale(true);
+    }
   }, []);
 
   const debouncedFetch = useCallback(() => {
@@ -76,5 +81,5 @@ export default function useDashboardData() {
     setAlerts((p) => p.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
   }, []);
 
-  return { summary, alerts, queueHistory, wsConnected, handleAlertUpdate, lastUpdate, refresh: fetchData };
+  return { summary, alerts, queueHistory, wsConnected, handleAlertUpdate, lastUpdate, stale, refresh: fetchData };
 }

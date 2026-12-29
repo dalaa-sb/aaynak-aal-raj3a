@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from config.db import get_db
 from backend.models.schemas import AlertCreate
 from backend.services.alert_service import create_alert
-from config.settings import QUEUE_LENGTH_WARNING, QUEUE_LENGTH_CRITICAL, CROWD_DENSITY_CRITICAL
+from backend.services.settings_service import get_system_thresholds
 
 ws_manager = None
 def set_ws_manager(manager):
@@ -16,6 +16,8 @@ async def process_queue_data(camera_id: str, zone: str,
     """Store snapshot, check thresholds, create alerts if needed."""
     db = get_db()
     est_wait = round(person_count * 2.0, 1)
+    limits = await get_system_thresholds()
+    density_pct = density * 100
 
     # Insert snapshot
     snapshot = {
@@ -29,9 +31,9 @@ async def process_queue_data(camera_id: str, zone: str,
     await db.queue_snapshots.insert_one(snapshot)
 
     # Determine zone status
-    if person_count >= QUEUE_LENGTH_CRITICAL:
+    if person_count >= limits["queue_critical"]:
         status = "critical"
-    elif person_count >= QUEUE_LENGTH_WARNING or density >= CROWD_DENSITY_CRITICAL:
+    elif person_count >= limits["queue_warning"] or density_pct >= limits["density_warning"]:
         status = "warning"
     else:
         status = "normal"
@@ -49,21 +51,21 @@ async def process_queue_data(camera_id: str, zone: str,
     )
 
     # Create alerts based on thresholds
-    if person_count >= QUEUE_LENGTH_CRITICAL:
+    if person_count >= limits["queue_critical"]:
         await create_alert(AlertCreate(
             camera_id=camera_id, zone=zone,
             alert_type="queue_critical", severity="critical",
             message=f"🚨 CRITICAL: {person_count} people in queue at {zone}. Open additional counters NOW!",
             value=float(person_count),
         ))
-    elif person_count >= QUEUE_LENGTH_WARNING:
+    elif person_count >= limits["queue_warning"]:
         await create_alert(AlertCreate(
             camera_id=camera_id, zone=zone,
             alert_type="queue_warning", severity="medium",
             message=f"⚠️ Queue building: {person_count} people at {zone}. Consider opening more counters.",
             value=float(person_count),
         ))
-    elif density >= CROWD_DENSITY_CRITICAL:
+    elif density_pct >= limits["density_critical"]:
         await create_alert(AlertCreate(
             camera_id=camera_id, zone=zone,
             alert_type="density_warning", severity="high",

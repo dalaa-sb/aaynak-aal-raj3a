@@ -13,12 +13,13 @@ import aiohttp
 from ultralytics import YOLO
 
 from ai.ai_config import (
-    API_URL, YOLO_MODEL, YOLO_CONFIDENCE, PERSON_CLASS_ID,
-    PROCESSING_FPS, SUSPICIOUS_LOITER_MINUTES,
+    API_URL, YOLO_MODEL, PERSON_CLASS_ID,
+    PROCESSING_FPS,
     MAX_DISAPPEARED_FRAMES, WEBCAM_SOURCE,
     DEFAULT_TRACKING_CAMERA, DEFAULT_TRACKING_ZONE,
     INTERNAL_API_KEY,
 )
+from ai.thresholds import Thresholds
 
 
 def _ingest_headers():
@@ -140,6 +141,7 @@ class AreaStayMonitor:
         self.tracker = CentroidTracker()
         self.loiter_warned = set()
         self.last_send_time = 0
+        self.thresholds = Thresholds()
         self._session = None
 
     async def _get_session(self):
@@ -157,7 +159,7 @@ class AreaStayMonitor:
 
     def detect_people(self, frame: np.ndarray) -> list:
         """Detect people and return centroids."""
-        results = self.model(frame, conf=YOLO_CONFIDENCE, verbose=False)
+        results = self.model(frame, conf=self.thresholds.confidence, verbose=False)
         centroids = []
         for r in results:
             for box in r.boxes:
@@ -178,7 +180,7 @@ class AreaStayMonitor:
             # Color: green → yellow → red based on time
             if minutes < 5:
                 color = (0, 255, 0)
-            elif minutes < SUSPICIOUS_LOITER_MINUTES:
+            elif minutes < self.thresholds.loiter_minutes:
                 color = (0, 255, 255)
             else:
                 color = (0, 0, 255)
@@ -255,7 +257,8 @@ class AreaStayMonitor:
             return
 
         print(f"✅ Webcam opened — Camera: {cam}, Zone: {zn}")
-        print(f"   Loiter threshold: {SUSPICIOUS_LOITER_MINUTES} min")
+        await self.thresholds.refresh(await self._get_session())
+        print(f"   Loiter threshold: {self.thresholds.loiter_minutes} min")
         print("   Press 'q' in the video window to stop\n")
 
         frame_delay = 1.0 / PROCESSING_FPS
@@ -265,6 +268,8 @@ class AreaStayMonitor:
             if not ret:
                 await asyncio.sleep(0.5)
                 continue
+
+            await self.thresholds.refresh(await self._get_session())
 
             # Detect people centroids
             centroids = self.detect_people(frame)
@@ -280,7 +285,7 @@ class AreaStayMonitor:
             # Check for loitering
             for tid in active_tracks:
                 dur = self.tracker.get_duration(tid)
-                if dur / 60 > SUSPICIOUS_LOITER_MINUTES and tid not in self.loiter_warned:
+                if dur / 60 > self.thresholds.loiter_minutes and tid not in self.loiter_warned:
                     self.loiter_warned.add(tid)
                     await self.send_to_backend("loiter", tid, cam, zn, dur)
                     print(f"🔴 LOITER DETECTED: {tid} — {dur/60:.1f} min in {zn}")

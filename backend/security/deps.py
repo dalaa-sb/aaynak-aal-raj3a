@@ -5,7 +5,7 @@ Tokens come from the `Authorization: Bearer <jwt>` header — never query string
 from typing import Optional, Iterable
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from backend.security.tokens import decode_token
+from backend.services import session_service
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -14,22 +14,16 @@ async def get_current_session(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> dict:
     """
-    Validate the JWT and return its payload. Raises 401 if missing/invalid/expired.
+    Validate the session and return it. Raises 401 if missing, invalid, expired or ended.
     Use as a FastAPI dependency on any protected endpoint.
     """
     if creds is None or not creds.credentials:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
 
-    payload = decode_token(creds.credentials, expected_type="session")
-    if not payload:
+    session = await session_service.get_session(creds.credentials)
+    if not session:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
-
-    return {
-        "username": payload.get("sub"),
-        "role": payload.get("role"),
-        "exp": payload.get("exp"),
-        "jti": payload.get("jti"),
-    }
+    return session
 
 
 def require_role(allowed: Iterable[str]):

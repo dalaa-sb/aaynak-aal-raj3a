@@ -6,14 +6,19 @@ import jwt
 from config.settings import JWT_SECRET, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, RESET_TOKEN_EXPIRE_MINUTES
 
 
-def create_session_token(*, username: str, role: str, expires_minutes: Optional[int] = None) -> tuple[str, int]:
-    """Create a signed JWT for a user session. Returns (token, expires_in_seconds)."""
+def create_session_token(*, username: str, role: str, version: int = 0,
+                         expires_minutes: Optional[int] = None) -> tuple[str, int]:
+    """Create a signed JWT for a user session. Returns (token, expires_in_seconds).
+
+    `version` is the user's session_version. Raising it ends all their sessions.
+    """
     expires_minutes = expires_minutes or JWT_EXPIRE_MINUTES
     now = datetime.now(timezone.utc)
     exp = now + timedelta(minutes=expires_minutes)
     payload = {
         "sub": username,
         "role": role,
+        "ver": version,
         "type": "session",
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),

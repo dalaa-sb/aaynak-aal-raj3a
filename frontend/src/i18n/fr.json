@@ -22,7 +22,9 @@
     "language": "Langue",
     "preview": "Aperçu",
     "download": "Télécharger",
-    "details": "Détails"
+    "details": "Détails",
+    "staleSince": "Connexion perdue. Ces chiffres datent de {{time}} et ne sont peut-être plus à jour.",
+    "noConnection": "Pas de connexion au serveur. Nouvel essai en cours..."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -211,7 +213,8 @@
     "signingIn": "Connexion...",
     "noAccount": "Pas de compte ?",
     "createOne": "Créer un compte",
-    "forgotPassword": "Mot de passe oublié ?"
+    "forgotPassword": "Mot de passe oublié ?",
+    "sessionEnded": "Votre session a pris fin. Veuillez vous reconnecter."
   },
   "cameras": {
     "title": "Réseau de caméras",

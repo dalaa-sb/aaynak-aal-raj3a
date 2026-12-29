@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Trash2, Shield, ShieldCheck, KeyRound, X, Eye, BadgeCheck, Copy } from "lucide-react";
 import { FONT, MONO, C } from "../../services/config";
-import { fetchUsers, deleteUser, adminIssueReset, adminVerifyId, getIdImageUrl } from "../../services/api";
+import { fetchUsers, deleteUser, adminIssueReset, adminVerifyId, fetchIdImage } from "../../services/api";
 
 const RI = { admin: ShieldCheck, security: Shield };
 const RC = { admin: "#8b5cf6", security: "#f59e0b" };
@@ -45,10 +45,7 @@ export default function UserManagement() {
   const viewId = async (username) => {
     setError("");
     try {
-      const token = JSON.parse(sessionStorage.getItem("aar_user") || "{}").token;
-      const res = await fetch(getIdImageUrl(username), { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error("Failed to load ID image");
-      const blob = await res.blob();
+      const blob = await fetchIdImage(username);
       const blobUrl = URL.createObjectURL(blob);
       setIdImageModal({ username, blobUrl });
     } catch (e) { setError(e.message); }

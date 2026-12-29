@@ -64,7 +64,7 @@ Login
 Authenticated request
   → frontend stores token in sessionStorage
   → sends `Authorization: Bearer <jwt>`
-  → backend HTTPBearer dependency verifies signature + expiration
+  → backend HTTPBearer dependency verifies signature + expiration, then the user and session in MongoDB
   → `require_admin` / `require_role` enforces RBAC server-side
 ```
 

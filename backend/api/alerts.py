@@ -163,12 +163,8 @@ async def bulk_dismiss_alerts(
     """
     db = get_db()
     q = _build_bulk_filter(filt.status or "all", filt.severity or "all")
-    # Never re-touch terminal states
-    q.setdefault("status", {"$nin": ["resolved", "dismissed"]})
-    if isinstance(q.get("status"), dict) and "$nin" not in q["status"]:
-        # If we already set status to something specific (e.g. "acknowledged"),
-        # the $in already excludes terminal states — leave as is.
-        pass
+    # Never re-touch terminal states, whatever the filter says
+    q = {"$and": [q, {"status": {"$nin": ["resolved", "dismissed"]}}]}
 
     now = datetime.now(timezone.utc)
     update = {
@@ -176,14 +172,13 @@ async def bulk_dismiss_alerts(
             "status": "dismissed",
             "acknowledged": True,           # legacy compatibility
             "updated_at": now,
-            "dismissed_at": now,
-            "dismissed_by": session["username"],
+            "resolved_at": now,
         },
         "$push": {
             "status_history": {
                 "status": "dismissed",
-                "actor":  session["username"],
-                "ts":     now,
+                "by": session["username"],
+                "at": now,
                 "notes":  "bulk dismiss",
             }
         },
@@ -196,7 +191,7 @@ async def bulk_dismiss_alerts(
         action="alert.bulk_dismissed",
         actor_username=session["username"], actor_role=session["role"],
         target_type="alert", target_id=None,
-        metadata={"filter": q, "affected": affected},
+        metadata={"status": filt.status, "severity": filt.severity, "affected": affected},
         request=request,
     )
     return {"affected": affected}
@@ -225,7 +220,7 @@ async def bulk_delete_alerts(
         action="alert.bulk_deleted",
         actor_username=session["username"], actor_role=session["role"],
         target_type="alert", target_id=None,
-        metadata={"filter": q, "affected": affected_count},
+        metadata={"status": filt.status, "severity": filt.severity, "affected": affected_count},
         request=request,
     )
     return {"affected": affected_count}

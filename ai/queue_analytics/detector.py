@@ -13,11 +13,12 @@ import aiohttp
 from ultralytics import YOLO
 
 from ai.ai_config import (
-    API_URL, YOLO_MODEL, YOLO_CONFIDENCE, PERSON_CLASS_ID,
-    PROCESSING_FPS, SEND_INTERVAL, QUEUE_WARNING, QUEUE_CRITICAL,
+    API_URL, YOLO_MODEL, PERSON_CLASS_ID,
+    PROCESSING_FPS, SEND_INTERVAL,
     WEBCAM_SOURCE, DEFAULT_QUEUE_CAMERA, DEFAULT_QUEUE_ZONE,
     INTERNAL_API_KEY,
 )
+from ai.thresholds import Thresholds
 
 
 def _ingest_headers():
@@ -37,6 +38,7 @@ class QueueAnalyzer:
         self.model = YOLO(YOLO_MODEL)
         print(f"✅ YOLO model loaded: {YOLO_MODEL}")
         self.last_send_time = 0
+        self.thresholds = Thresholds()
         self._session = None
 
     async def _get_session(self):
@@ -54,7 +56,7 @@ class QueueAnalyzer:
 
     def detect_people(self, frame: np.ndarray) -> list:
         """Run YOLO inference, return list of detected people."""
-        results = self.model(frame, conf=YOLO_CONFIDENCE, verbose=False)
+        results = self.model(frame, conf=self.thresholds.confidence, verbose=False)
         people = []
         for r in results:
             for box in r.boxes:
@@ -85,10 +87,10 @@ class QueueAnalyzer:
         count = len(people)
 
         # Color based on count
-        if count < QUEUE_WARNING:
+        if count < self.thresholds.queue_warning:
             color = (0, 255, 0)       # green
             status = "NORMAL"
-        elif count < QUEUE_CRITICAL:
+        elif count < self.thresholds.queue_critical:
             color = (0, 165, 255)     # orange
             status = "WARNING"
         else:
@@ -178,6 +180,8 @@ class QueueAnalyzer:
                 print("⚠️ Frame read failed, retrying...")
                 await asyncio.sleep(0.5)
                 continue
+
+            await self.thresholds.refresh(await self._get_session())
 
             # Real YOLO detection
             people = self.detect_people(frame)

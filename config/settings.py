@@ -79,6 +79,8 @@ ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ID_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # ─── AI Queue Analytics Thresholds ────────────────────────
+# Defaults, used until an admin saves other values on the Settings page
+DETECTION_CONFIDENCE = 0.4
 QUEUE_LENGTH_WARNING = 15
 QUEUE_LENGTH_CRITICAL = 30
 CROWD_DENSITY_WARNING = 0.6

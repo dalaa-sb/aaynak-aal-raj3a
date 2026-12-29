@@ -16,10 +16,10 @@ const FIELDS = [
 ];
 
 const DEFAULTS = {
-  queue_warning: 100, queue_critical: 200,
+  queue_warning: 15, queue_critical: 30,
   density_warning: 60, density_critical: 85,
   loiter_minutes: 15, max_stay_minutes: 30,
-  confidence_threshold: 0.5,
+  confidence_threshold: 0.4,
 };
 
 export default function ThresholdConfig() {

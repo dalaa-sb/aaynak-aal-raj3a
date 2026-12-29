@@ -8,6 +8,12 @@ from typing import Optional, List, Literal
 from pydantic import BaseModel, Field, EmailStr, field_validator, ConfigDict
 from bson import ObjectId
 
+from config.settings import (
+    CROWD_DENSITY_CRITICAL, CROWD_DENSITY_WARNING, DETECTION_CONFIDENCE,
+    MAX_AREA_STAY_MINUTES, QUEUE_LENGTH_CRITICAL, QUEUE_LENGTH_WARNING,
+    SUSPICIOUS_LOITER_MINUTES,
+)
+
 
 # ─── Helpers ──────────────────────────────────────────────
 USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_.\-]{3,32}$")
@@ -402,13 +408,13 @@ class SystemThresholds(BaseModel):
     Thresholds used by the AI module and dashboard severity classification.
     All fields ge=0 — negative values are nonsensical.
     """
-    queue_warning:    int = Field(100, ge=0, le=10000, description="People count → warning")
-    queue_critical:   int = Field(200, ge=0, le=10000, description="People count → critical")
-    density_warning:  int = Field(60, ge=0, le=100,   description="Density % → warning")
-    density_critical: int = Field(85, ge=0, le=100,   description="Density % → critical")
-    loiter_minutes:   int = Field(15, ge=0, le=1440,  description="Loiter minutes before alert")
-    max_stay_minutes: int = Field(30, ge=0, le=1440,  description="Max area stay before alert")
-    confidence_threshold: float = Field(0.5, ge=0.0, le=1.0, description="AI detection confidence floor")
+    queue_warning:    int = Field(QUEUE_LENGTH_WARNING, ge=0, le=10000, description="People count → warning")
+    queue_critical:   int = Field(QUEUE_LENGTH_CRITICAL, ge=0, le=10000, description="People count → critical")
+    density_warning:  int = Field(round(CROWD_DENSITY_WARNING * 100), ge=0, le=100,   description="Density % → warning")
+    density_critical: int = Field(round(CROWD_DENSITY_CRITICAL * 100), ge=0, le=100,   description="Density % → critical")
+    loiter_minutes:   int = Field(SUSPICIOUS_LOITER_MINUTES, ge=0, le=1440,  description="Loiter minutes before alert")
+    max_stay_minutes: int = Field(MAX_AREA_STAY_MINUTES, ge=0, le=1440,  description="Max area stay before alert")
+    confidence_threshold: float = Field(DETECTION_CONFIDENCE, ge=0.0, le=1.0, description="AI detection confidence floor")
 
     @field_validator("queue_critical")
     @classmethod

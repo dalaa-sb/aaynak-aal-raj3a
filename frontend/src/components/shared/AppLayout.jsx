@@ -4,9 +4,9 @@ import Sidebar from "./Sidebar";
 import { C, FONT } from "../../services/config";
 import { useI18n } from "../../context/I18nContext";
 
-export default function AppLayout({ wsConnected }) {
+export default function AppLayout({ wsConnected, stale, lastUpdate }) {
   const [collapsed, setCollapsed] = useState(false);
-  const { isRTL } = useI18n();
+  const { t, isRTL } = useI18n();
   const w = collapsed ? 68 : 230;
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: C.bg, fontFamily: FONT }}>
@@ -18,6 +18,14 @@ export default function AppLayout({ wsConnected }) {
         transition: "margin 0.25s cubic-bezier(0.4,0,0.2,1)",
         position: "relative", zIndex: 1, minHeight: "100vh",
       }}>
+        {stale && (
+          <div role="alert" style={{ position: "sticky", top: 0, zIndex: 5, padding: "10px 32px",
+            background: "#7f1d1d", color: "#fee2e2", fontSize: 13, fontWeight: 600 }}>
+            {lastUpdate
+              ? t("common.staleSince", { time: lastUpdate.toLocaleTimeString() })
+              : t("common.noConnection")}
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

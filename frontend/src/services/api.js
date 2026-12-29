@@ -13,18 +13,37 @@ function authHeaders() {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
+export const SESSION_ENDED = "aar:session-ended";
+
+/** fetch() that explains a dead connection, and reports a session the server no longer accepts. */
+async function request(url, options) {
+  let r;
+  try {
+    r = await fetch(url, options);
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.");
+  }
+  if (r.status === 401 && options?.headers?.Authorization) {
+    window.dispatchEvent(new Event(SESSION_ENDED));
+  }
+  return r;
+}
+
 async function readError(res) {
   try {
-    const d = await res.json();
-    if (typeof d.detail === "string") return d.detail;
-    if (Array.isArray(d.detail)) return d.detail.map((x) => x.msg || x).join(", ");
-    return JSON.stringify(d.detail || d);
-  } catch { return `HTTP ${res.status}`; }
+    const { detail } = await res.json();
+    if (typeof detail === "string") return detail;
+    // Validation errors: a list with one entry per field
+    if (Array.isArray(detail)) return detail.map((x) => x.msg.replace(/^Value error, /, "")).join(", ");
+  } catch {
+    // Not our API's JSON, for example a proxy's error page
+  }
+  return `The server has a problem (error ${res.status}). Please try again in a moment.`;
 }
 
 // ─── AUTH ─────────────────────────────────────────────────
 export async function login(username, password) {
-  const r = await fetch(`${API_BASE}/api/auth/login`, {
+  const r = await request(`${API_BASE}/api/auth/login`, {
     method: "POST", headers: JSON_HEADERS,
     body: JSON.stringify({ username, password }),
   });
@@ -42,13 +61,13 @@ export async function signup({ username, password, full_name, email, language, i
   if (language) fd.append("language", language);
   if (idImage) fd.append("id_image", idImage);
 
-  const r = await fetch(`${API_BASE}/api/auth/signup`, { method: "POST", body: fd });
+  const r = await request(`${API_BASE}/api/auth/signup`, { method: "POST", body: fd });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function verifyEmail(username, code) {
-  const r = await fetch(`${API_BASE}/api/auth/verify-email`, {
+  const r = await request(`${API_BASE}/api/auth/verify-email`, {
     method: "POST", headers: JSON_HEADERS,
     body: JSON.stringify({ username, code }),
   });
@@ -57,7 +76,7 @@ export async function verifyEmail(username, code) {
 }
 
 export async function resendVerification(username) {
-  const r = await fetch(`${API_BASE}/api/auth/resend-verification`, {
+  const r = await request(`${API_BASE}/api/auth/resend-verification`, {
     method: "POST", headers: JSON_HEADERS,
     body: JSON.stringify({ username }),
   });
@@ -66,7 +85,7 @@ export async function resendVerification(username) {
 }
 
 export async function forgotPassword(identifier) {
-  const r = await fetch(`${API_BASE}/api/auth/forgot-password`, {
+  const r = await request(`${API_BASE}/api/auth/forgot-password`, {
     method: "POST", headers: JSON_HEADERS,
     body: JSON.stringify({ identifier }),
   });
@@ -75,7 +94,7 @@ export async function forgotPassword(identifier) {
 }
 
 export async function adminIssueReset(targetUsername) {
-  const r = await fetch(`${API_BASE}/api/auth/admin-reset`, {
+  const r = await request(`${API_BASE}/api/auth/admin-reset`, {
     method: "POST", headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify({ target_username: targetUsername }),
   });
@@ -84,7 +103,7 @@ export async function adminIssueReset(targetUsername) {
 }
 
 export async function confirmReset(resetToken, newPassword) {
-  const r = await fetch(`${API_BASE}/api/auth/confirm-reset`, {
+  const r = await request(`${API_BASE}/api/auth/confirm-reset`, {
     method: "POST", headers: JSON_HEADERS,
     body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }),
   });
@@ -93,13 +112,13 @@ export async function confirmReset(resetToken, newPassword) {
 }
 
 export async function fetchUsers() {
-  const r = await fetch(`${API_BASE}/api/auth/users`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/auth/users`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function deleteUser(username) {
-  const r = await fetch(`${API_BASE}/api/auth/users/${encodeURIComponent(username)}`, {
+  const r = await request(`${API_BASE}/api/auth/users/${encodeURIComponent(username)}`, {
     method: "DELETE", headers: authHeaders(),
   });
   if (!r.ok) throw new Error(await readError(r));
@@ -107,44 +126,45 @@ export async function deleteUser(username) {
 }
 
 export async function adminVerifyId(username) {
-  const r = await fetch(`${API_BASE}/api/auth/users/${encodeURIComponent(username)}/verify-id`, {
+  const r = await request(`${API_BASE}/api/auth/users/${encodeURIComponent(username)}/verify-id`, {
     method: "POST", headers: authHeaders(),
   });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
-export function getIdImageUrl(username) {
-  // Returns the URL — caller still needs Bearer token, so render as <img> only after fetching as blob
-  return `${API_BASE}/api/auth/users/${encodeURIComponent(username)}/id-image`;
+export async function fetchIdImage(username) {
+  const r = await request(`${API_BASE}/api/auth/users/${encodeURIComponent(username)}/id-image`, { headers: authHeaders() });
+  if (!r.ok) throw new Error(await readError(r));
+  return r.blob();
 }
 
 export async function logout() {
-  try { await fetch(`${API_BASE}/api/auth/logout`, { method: "POST", headers: authHeaders() }); } catch {}
+  try { await request(`${API_BASE}/api/auth/logout`, { method: "POST", headers: authHeaders() }); } catch {}
 }
 
 // ─── DASHBOARD / ALERTS / ETC. ────────────────────────────
 export async function fetchDashboardSummary() {
-  const r = await fetch(`${API_BASE}/api/dashboard/summary`, { headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed to fetch summary");
+  const r = await request(`${API_BASE}/api/dashboard/summary`, { headers: authHeaders() });
+  if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function fetchAlerts(limit = 50) {
-  const r = await fetch(`${API_BASE}/api/alerts/?limit=${limit}`, { headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed to fetch alerts");
+  const r = await request(`${API_BASE}/api/alerts/?limit=${limit}`, { headers: authHeaders() });
+  if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 // ─── REPORTS ──────────────────────────────────────────────
 export async function fetchActivityTypes() {
-  const r = await fetch(`${API_BASE}/api/reports/activity-types`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/reports/activity-types`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function submitSuspiciousReport(payload) {
-  const r = await fetch(`${API_BASE}/api/reports/suspicious`, {
+  const r = await request(`${API_BASE}/api/reports/suspicious`, {
     method: "POST", headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify(payload),
   });
@@ -153,13 +173,13 @@ export async function submitSuspiciousReport(payload) {
 }
 
 export async function fetchSuspiciousReports() {
-  const r = await fetch(`${API_BASE}/api/reports/suspicious`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/reports/suspicious`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function generateReport(report_type = "daily", period_hours = null) {
-  const r = await fetch(`${API_BASE}/api/reports/generate`, {
+  const r = await request(`${API_BASE}/api/reports/generate`, {
     method: "POST", headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify({ report_type, period_hours }),
   });
@@ -168,19 +188,19 @@ export async function generateReport(report_type = "daily", period_hours = null)
 }
 
 export async function fetchReports() {
-  const r = await fetch(`${API_BASE}/api/reports/`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/reports/`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function getReport(id) {
-  const r = await fetch(`${API_BASE}/api/reports/${id}`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/reports/${id}`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function deleteReport(id) {
-  const r = await fetch(`${API_BASE}/api/reports/${id}`, { method: "DELETE", headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/reports/${id}`, { method: "DELETE", headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
@@ -191,7 +211,7 @@ export function reportPdfUrl(id) {
 }
 
 export async function downloadReportPdf(id, filename) {
-  const r = await fetch(reportPdfUrl(id), { headers: authHeaders() });
+  const r = await request(reportPdfUrl(id), { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   const blob = await r.blob();
   const url = URL.createObjectURL(blob);
@@ -206,7 +226,7 @@ export async function downloadReportPdf(id, filename) {
 
 // ─── INCIDENT LIFECYCLE ─────────────────────────────────
 export async function updateAlertStatus(id, status, notes = null) {
-  const r = await fetch(`${API_BASE}/api/alerts/${id}/status`, {
+  const r = await request(`${API_BASE}/api/alerts/${id}/status`, {
     method: "PATCH",
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify({ status, notes }),
@@ -222,7 +242,7 @@ export async function updateAlertStatus(id, status, notes = null) {
 // terminal states excluded from bulk-dismiss.
 
 export async function bulkDismissAlerts({ status = "all", severity = "all" } = {}) {
-  const r = await fetch(`${API_BASE}/api/alerts/bulk-dismiss`, {
+  const r = await request(`${API_BASE}/api/alerts/bulk-dismiss`, {
     method: "PATCH",
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify({ status, severity }),
@@ -232,7 +252,7 @@ export async function bulkDismissAlerts({ status = "all", severity = "all" } = {
 }
 
 export async function bulkDeleteAlerts({ status = "all", severity = "all" } = {}) {
-  const r = await fetch(`${API_BASE}/api/alerts/bulk-delete`, {
+  const r = await request(`${API_BASE}/api/alerts/bulk-delete`, {
     method: "DELETE",
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify({ status, severity }),
@@ -247,33 +267,33 @@ export async function fetchAuditLogs(params = {}) {
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") q.set(k, v);
   }
-  const r = await fetch(`${API_BASE}/api/audit/?${q}`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/audit/?${q}`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function fetchAuditActions() {
-  const r = await fetch(`${API_BASE}/api/audit/actions`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/audit/actions`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 // ─── HEALTH ────────────────────────────────────────────
 export async function fetchHealthDetails() {
-  const r = await fetch(`${API_BASE}/api/health/details`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/health/details`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 // ─── PROFILE (self) ────────────────────────────────────
 export async function fetchMe() {
-  const r = await fetch(`${API_BASE}/api/auth/me`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/auth/me`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function updateMe(payload) {
-  const r = await fetch(`${API_BASE}/api/auth/me`, {
+  const r = await request(`${API_BASE}/api/auth/me`, {
     method: "PATCH",
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify(payload),
@@ -284,13 +304,13 @@ export async function updateMe(payload) {
 
 // ─── SETTINGS ──────────────────────────────────────────
 export async function fetchSettings() {
-  const r = await fetch(`${API_BASE}/api/settings/`, { headers: authHeaders() });
+  const r = await request(`${API_BASE}/api/settings/`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }
 
 export async function saveThresholds(thresholds) {
-  const r = await fetch(`${API_BASE}/api/settings/thresholds`, {
+  const r = await request(`${API_BASE}/api/settings/thresholds`, {
     method: "PATCH",
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify(thresholds),

@@ -1,3 +1,4 @@
+import asyncio
 import io
 import os
 import tempfile
@@ -16,6 +17,7 @@ from mongomock_motor import AsyncMongoMockClient
 from PIL import Image
 
 from backend.security.rate_limit import limiter
+from backend.security.tokens import create_session_token
 from config import db as db_module
 import server
 
@@ -43,3 +45,14 @@ def signup(client):
         return client.post("/api/auth/signup", data=data,
                            files={"id_image": ("id.png", picture.getvalue(), "image/png")})
     return send
+
+
+@pytest.fixture
+def sign_in(db):
+    """Create a real account and return the headers of its session."""
+    def create(username, role):
+        user = {"username": username, "role": role, "email_verified": True}
+        asyncio.run(db.users.insert_one(user))
+        token, _ = create_session_token(username=username, role=role)
+        return {"Authorization": f"Bearer {token}"}
+    return create

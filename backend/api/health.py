@@ -33,9 +33,9 @@ async def _mongo_ok() -> tuple[str, str | None]:
         await db.command("ping")
         return "online", None
     except Exception as e:
-        # Surface a short, redacted message — not the full traceback
-        msg = str(e).split("\n")[0][:200]
-        return "offline", msg
+        # The full text can name the database host, so it only goes to the log
+        logger.exception("Database check failed")
+        return "offline", type(e).__name__
 
 
 def _ws_status() -> str:

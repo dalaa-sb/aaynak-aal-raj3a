@@ -2,13 +2,14 @@
 Settings API.
 
 GET  /api/settings              — any authenticated user can read current thresholds
-                                  (the AI module and security operators need them)
+GET  /api/settings/detection    — the same thresholds for the AI module (shared key)
 PATCH /api/settings/thresholds  — admin only: update system thresholds
                                   Pydantic enforces ge=0, range bounds, and cross-field rules.
 """
 from fastapi import APIRouter, Depends, Request
 from backend.models.schemas import SystemThresholds
 from backend.security.deps import get_current_session, require_admin
+from backend.security.internal_auth import require_internal_auth
 from backend.security.rate_limit import limiter
 from backend.services import settings_service, audit_service
 
@@ -18,6 +19,12 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 @router.get("/")
 async def read_settings(session: dict = Depends(get_current_session)):
     """Return current system thresholds. Read access for any authenticated user."""
+    return await settings_service.get_system_thresholds()
+
+
+@router.get("/detection")
+async def read_detection_settings(_auth: str = Depends(require_internal_auth)):
+    """The same thresholds, for the AI module: it has a shared key, not a user session."""
     return await settings_service.get_system_thresholds()
 
 

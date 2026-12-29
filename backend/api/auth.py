@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
+from pymongo.errors import DuplicateKeyError
 
 from backend.models.schemas import (
     LoginRequest, LoginResponse,
@@ -32,7 +33,7 @@ from backend.security.deps import get_current_session, require_admin
 from backend.security.sanitize import safe_filename
 from backend.security.rate_limit import limiter
 from backend.services import user_service
-from backend.services import audit_service
+from backend.services import audit_service, session_service
 from config.settings import (
     UserRole, SELF_SIGNUP_ROLES,
     ID_UPLOAD_DIR, MAX_UPLOAD_SIZE_BYTES, ALLOWED_IMAGE_TYPES, ALLOWED_IMAGE_EXTENSIONS,
@@ -43,8 +44,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # ─── Helpers ──────────────────────────────────────────────
+TOO_LARGE = f"File too large (max {MAX_UPLOAD_SIZE_BYTES // (1024*1024)} MB)"
 MAX_FAILED_LOGINS = 5
 LOCKOUT_MINUTES = 15
+# Checked when the user doesn't exist, so that login takes equally long either way
+DUMMY_HASH = hash_password("no-such-user")
+
+ws_manager = None
+
+
+def set_ws_manager(manager):
+    global ws_manager
+    ws_manager = manager
+
+
+async def _close_live_feeds(key: str, value: str):
+    if ws_manager:
+        await ws_manager.end_sessions(key, value)
 
 
 def _send_verification_email(email: str, code: str):
@@ -102,7 +118,7 @@ def _validate_image_upload(file: UploadFile, content: bytes):
         raise HTTPException(status_code=400, detail="Invalid file extension")
 
     if len(content) > MAX_UPLOAD_SIZE_BYTES:
-        raise HTTPException(status_code=413, detail=f"File too large (max {MAX_UPLOAD_SIZE_BYTES // (1024*1024)} MB)")
+        raise HTTPException(status_code=413, detail=TOO_LARGE)
 
     if len(content) < 100:
         raise HTTPException(status_code=400, detail="File appears to be empty or corrupt")
@@ -124,10 +140,18 @@ def _validate_image_upload(file: UploadFile, content: bytes):
     try:
         from io import BytesIO
         from PIL import Image
-        img = Image.open(BytesIO(content))
+        img = Image.open(BytesIO(content), formats=("JPEG", "PNG", "WEBP"))
         img.verify()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or corrupt image file")
+
+
+def _remove_id_image(path: Path):
+    """Clean up the uploaded file when the account could not be created."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.exception("Could not remove the ID image of a failed sign-up")
 
 
 # ─── SIGNUP (with ID upload) ─────────────────────────────
@@ -167,6 +191,8 @@ async def signup(
         raise HTTPException(status_code=409, detail="Email already registered")
 
     # 4. ID image upload validation
+    if (id_image.size or 0) > MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(status_code=413, detail=TOO_LARGE)
     content = await id_image.read()
     _validate_image_upload(id_image, content)
 
@@ -196,13 +222,13 @@ async def signup(
             verification_expires=expires,
             language=req.language,
         )
+    except DuplicateKeyError:
+        # Someone else took the name or email a moment ago
+        _remove_id_image(save_path)
+        raise HTTPException(status_code=409, detail="Username or email already registered")
     except Exception:
-        # Clean up the uploaded file if DB insert fails
         logger.exception("Could not create account")
-        try:
-            save_path.unlink(missing_ok=True)
-        except OSError:
-            logger.exception("Could not remove the ID image of a failed sign-up")
+        _remove_id_image(save_path)
         raise HTTPException(status_code=500, detail="Could not create account. Please try again.")
 
     # 7. Send verification code (dev: print to console)
@@ -230,7 +256,7 @@ async def signup(
 async def verify_email(request: Request, req: VerifyEmailRequest):
     user = await user_service.get_by_identifier(req.username)
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=400, detail="Invalid verification code")
     if user.get("email_verified"):
         return {"success": True, "message": "Email already verified"}
 
@@ -279,8 +305,7 @@ async def login(request: Request, req: LoginRequest):
 
     # Always run a hash compare even on missing user (timing attack mitigation)
     if not user:
-        # Spend ~bcrypt time even on miss
-        verify_password(req.password, "$2b$12$" + "x" * 53)
+        verify_password(req.password, DUMMY_HASH)
         await audit_service.log_action(
             action="user.login.failure",
             actor_username=req.username, target_type="user", target_id=req.username,
@@ -318,7 +343,8 @@ async def login(request: Request, req: LoginRequest):
     role = user["role"]
     if hasattr(role, "value"):
         role = role.value
-    token, expires_in = create_session_token(username=user["username"], role=role)
+    token, expires_in = create_session_token(
+        username=user["username"], role=role, version=user.get("session_version", 0))
 
     # Update last_login + reset failed counter
     await user_service.update_last_login(user["username"])
@@ -326,7 +352,7 @@ async def login(request: Request, req: LoginRequest):
     # Optionally rehash password if cost factor changed
     if needs_rehash(user["password_hash"]):
         try:
-            await user_service.update_password(user["username"], hash_password(req.password))
+            await user_service.upgrade_password_hash(user["username"], hash_password(req.password))
         except Exception:
             # The old hash still works, so don't block the login
             logger.exception("Could not upgrade the password hash for %s", user["username"])
@@ -353,7 +379,8 @@ async def login(request: Request, req: LoginRequest):
 # ─── LOGOUT ───────────────────────────────────────────────
 @router.post("/logout")
 async def logout(session: dict = Depends(get_current_session)):
-    # Stateless JWT — client discards. (For full revocation, maintain a blacklist.)
+    await session_service.end_session(session)
+    await _close_live_feeds("jti", session["jti"])
     return {"success": True, "message": "Logged out"}
 
 
@@ -432,6 +459,7 @@ async def confirm_reset(request: Request, req: ConfirmResetRequest):
     # Hash + persist + clear jti
     new_hash = hash_password(req.new_password)
     await user_service.update_password(user["username"], new_hash)
+    await _close_live_feeds("username", user["username"])
 
     await audit_service.log_action(
         action="user.password_reset_used",
@@ -453,15 +481,17 @@ async def list_users(session: dict = Depends(require_admin)):
 
 @router.delete("/users/{username}")
 async def delete_user(username: str, request: Request, session: dict = Depends(require_admin)):
+    target = await user_service.get_by_username(username)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    username = target["username"]  # as stored: the lookup ignores upper and lower case
+
     # Prevent admin from deleting themselves accidentally
     if username == session["username"]:
         raise HTTPException(status_code=400, detail="Cannot delete your own account")
 
-    target = await user_service.get_by_username(username)
-    if not target:
-        raise HTTPException(status_code=404, detail="User not found")
-
     await user_service.delete_user(username)
+    await _close_live_feeds("username", username)
     await audit_service.log_action(
         action="user.deleted",
         actor_username=session["username"], actor_role=session["role"],
@@ -505,7 +535,7 @@ async def get_id_image(username: str, session: dict = Depends(require_admin)):
     full = (UPLOAD_DIR / user["id_image_path"]).resolve()
     upload_root = UPLOAD_DIR.resolve()
     # Prevent path traversal: ensure full is inside upload_root
-    if not str(full).startswith(str(upload_root)):
+    if not full.is_relative_to(upload_root):
         raise HTTPException(status_code=403, detail="Forbidden")
     if not full.exists():
         raise HTTPException(status_code=404, detail="File not found")

@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useCallback } from "react";
-import { logout as apiLogout } from "../services/api";
+import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { logout as apiLogout, SESSION_ENDED } from "../services/api";
 
 const Ctx = createContext(null);
 
@@ -9,7 +9,22 @@ export function AuthProvider({ children }) {
     catch { return null; }
   });
 
+  const [sessionEnded, setSessionEnded] = useState(false);
+
+  // The server no longer accepts this session: it expired, or the account was
+  // deleted or got a new password.
+  useEffect(() => {
+    const onEnded = () => {
+      setUser(null);
+      setSessionEnded(true);
+      try { sessionStorage.removeItem("aar_user"); } catch {}
+    };
+    window.addEventListener(SESSION_ENDED, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED, onEnded);
+  }, []);
+
   const doLogin = useCallback((data) => {
+    setSessionEnded(false);
     setUser(data);
     try { sessionStorage.setItem("aar_user", JSON.stringify(data)); } catch {}
   }, []);
@@ -25,6 +40,7 @@ export function AuthProvider({ children }) {
   const doLogout = useCallback(async () => {
     await apiLogout();
     setUser(null);
+    setSessionEnded(false);
     try { sessionStorage.removeItem("aar_user"); } catch {}
   }, []);
 
@@ -35,7 +51,7 @@ export function AuthProvider({ children }) {
 
   return (
     <Ctx.Provider value={{
-      user, login: doLogin, logout: doLogout, hasRole, refreshUser,
+      user, sessionEnded, login: doLogin, logout: doLogout, hasRole, refreshUser,
       isAdmin: user?.role === "admin",
       isSecurity: user?.role === "security",
     }}>

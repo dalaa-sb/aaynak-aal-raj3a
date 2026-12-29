@@ -52,11 +52,6 @@ A clear view of what is built, what is prototype, and what comes next.
 - Username + password is the only auth factor today
 - TOTP would be a small addition: extend signup flow with QR enrollment, store TOTP secret encrypted, require code at login
 
-### Stateful session revocation
-- JWT is stateless; "logout" only discards the client-side token
-- For full revocation: maintain a Redis blacklist of revoked `jti` values, check on each request
-- Acceptable at prototype scope; required for production
-
 ### Telegram / WhatsApp critical alert push
 - Webhook-based: critical alerts forwarded to a Telegram group bot
 - Not implemented; would require bot token management and rate limiting
@@ -70,13 +65,15 @@ A clear view of what is built, what is prototype, and what comes next.
 - A `docker-compose.yml` with backend + frontend + MongoDB would simplify cross-machine demos
 
 ### Automated tests
-- Pytest covers sign-up, email codes, secrets and which routes need a login, and runs on every push
-- Still to add: incident lifecycle transitions, audit log writes and the frontend
+- Pytest covers sign-up, email codes, secrets, sessions, thresholds and which routes need a login, and runs on every push
+- Still to add: the full incident lifecycle, audit log writes and the frontend
 
 ## Known security caveats
 
 - **No HTTPS / TLS termination** in the dev setup. Production needs a reverse proxy (nginx/Caddy) with valid cert.
 - **The WebSocket token travels in the URL.** `/ws` needs a valid session token, but browsers can't set headers on a WebSocket, so it is sent as `?token=` and may appear in server logs. For production: use a short-lived, single-use ticket instead.
+- **The IP address in the audit log can be faked.** It comes from the `X-Forwarded-For` header, which a caller can set. Trust only the entry added by the hosting proxy.
+- **Some answers reveal that an account exists:** sign-up says when a username or email is taken, a locked account gets its own message, and email verification says when an address is already verified.
 
 ## Roadmap
 

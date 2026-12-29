@@ -1,6 +1,6 @@
 """Queue data API routes — MongoDB version."""
 from fastapi import APIRouter, Query, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from config.db import get_db
 from backend.models.schemas import QueueData
 from backend.services.queue_service import get_queue_history, process_queue_data
@@ -12,10 +12,10 @@ router = APIRouter(prefix="/api/queue", tags=["queue"])
 
 # ─── Ingest schema ────────────────────────────────────────
 class QueueIngest(BaseModel):
-    camera_id: str
-    zone: str
-    person_count: int
-    density: float
+    camera_id: str = Field(..., max_length=32, pattern=r"^[A-Za-z0-9_\-]+$")
+    zone: str = Field(..., max_length=32, pattern=r"^[A-Za-z0-9_\-]+$")
+    person_count: int = Field(..., ge=0, le=10000)
+    density: float = Field(..., ge=0, le=1)
 
 
 @router.post("/ingest")

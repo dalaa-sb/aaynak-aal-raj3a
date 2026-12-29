@@ -9,6 +9,7 @@ Produces a clean, professional, multi-section PDF with:
 """
 from io import BytesIO
 from datetime import datetime
+from xml.sax.saxutils import escape  # Paragraph() reads its text as markup
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch, mm
@@ -83,7 +84,7 @@ def _on_page(canvas, doc):
 
 def _kv_table(rows, styles):
     """Two-column key-value table."""
-    data = [[Paragraph(k, styles["label"]), Paragraph(str(v), styles["body"])] for k, v in rows]
+    data = [[Paragraph(k, styles["label"]), Paragraph(escape(str(v)), styles["body"])] for k, v in rows]
     t = Table(data, colWidths=[1.5 * inch, 4.0 * inch])
     t.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -215,7 +216,7 @@ def render_report_pdf(report: dict) -> bytes:
     flow = []
 
     # Header
-    flow.append(Paragraph(report.get("title", "Operations Report"), styles["title"]))
+    flow.append(Paragraph(escape(report.get("title", "Operations Report")), styles["title"]))
     flow.append(Paragraph("AAR — عينك عالرجعة · Beirut–Rafic Hariri International Airport", styles["subtitle"]))
     flow.append(HRFlowable(width="100%", thickness=0.6, color=BRAND_BLUE, spaceBefore=0, spaceAfter=10))
 
@@ -235,13 +236,13 @@ def render_report_pdf(report: dict) -> bytes:
 
     # Executive Summary
     flow.append(Paragraph("Executive Summary", styles["h2"]))
-    flow.append(Paragraph(report.get("summary", "No summary available."), styles["summary"]))
+    flow.append(Paragraph(escape(report.get("summary", "No summary available.")), styles["summary"]))
 
     # Sections
     for sec in report.get("sections", []):
-        flow.append(Paragraph(sec.get("heading", "Section"), styles["h2"]))
+        flow.append(Paragraph(escape(sec.get("heading", "Section")), styles["h2"]))
         if sec.get("content"):
-            flow.append(Paragraph(sec["content"], styles["body"]))
+            flow.append(Paragraph(escape(sec["content"]), styles["body"]))
             flow.append(Spacer(1, 4))
         sub_flow = _render_section_data(sec.get("data") or {}, styles)
         for f in sub_flow:

@@ -79,6 +79,7 @@ The screens below use generated demo data.
 ## Security
 
 - **Sign-in:** bcrypt password hashing, 60-minute JWT sessions, account lockout and rate limiting
+- **Sessions:** logging out, deleting a user or changing a password ends the session and its live feed at once
 - **Access:** every route that returns operational data needs a login, and admin actions need the admin role
 - **AI module:** detections are only accepted with a shared key in production
 - **Input:** typed validation, NoSQL operator blocking, HTML stripping and checked image uploads
