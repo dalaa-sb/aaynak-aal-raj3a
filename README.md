@@ -200,4 +200,6 @@ Inserts ~80 alerts with realistic lifecycle distribution, queue readings every 1
 
 ## License
 
-University coursework · Beirut Arab University senior capstone project.
+Our own code is under the MIT license. See [LICENSE](LICENSE).
+
+Two included or required parts keep their own licenses: people detection uses [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0), which has stricter terms for anyone reusing the full app, and the PDF font is IBM Plex Sans Arabic ([OFL](backend/assets/fonts/OFL.txt)).
