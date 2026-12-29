@@ -30,8 +30,8 @@ def verify_password(plain: str, hashed: str) -> bool:
     try:
         pw_bytes = plain.encode("utf-8")[:72]
         return bcrypt.checkpw(pw_bytes, hashed.encode("utf-8"))
-    except Exception:
-        # Don't leak which step failed (timing oracle protection)
+    except ValueError:
+        # The stored hash is malformed
         return False
 
 
@@ -46,5 +46,5 @@ def needs_rehash(hashed: str) -> bool:
             return True
         stored_rounds = int(parts[2])
         return stored_rounds < ROUNDS
-    except Exception:
+    except ValueError:
         return False

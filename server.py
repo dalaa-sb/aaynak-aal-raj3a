@@ -3,6 +3,7 @@
 Run: python server.py
   or: uvicorn server:app --reload --host 0.0.0.0 --port 8000
 """
+import logging
 from datetime import datetime
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
@@ -17,10 +18,12 @@ from config.db import connect_db, close_db, get_db
 
 from backend.websocket.manager import ConnectionManager
 from backend.api import alerts, queue, tracking, auth, dashboard, reports, audit, health
-from backend.api import settings as settings_api, map as map_api
+from backend.api import settings as settings_api
 from backend.services import alert_service, queue_service, tracking_service, user_service
 from backend.services import audit_service
 from backend.security.rate_limit import limiter
+
+logger = logging.getLogger(__name__)
 
 # ─── WebSocket Manager ────────────────────────────────────
 ws_manager = ConnectionManager()
@@ -96,7 +99,6 @@ app.include_router(reports.router)
 app.include_router(audit.router)
 app.include_router(health.router)
 app.include_router(settings_api.router)
-app.include_router(map_api.router)
 
 
 # ─── WebSocket ──────────────────────────────────────────
@@ -149,6 +151,7 @@ async def health():
         await db.command("ping")
         return {"status": "ok", "database": "connected"}
     except Exception:
+        logger.exception("Health check could not reach the database")
         return {"status": "error", "database": "unavailable"}
 
 

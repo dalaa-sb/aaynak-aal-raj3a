@@ -11,11 +11,9 @@ Auth routes — secure implementation.
 * Admin-only operations enforced via JWT role claim (frontend cannot spoof)
 """
 import logging
-import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request, status
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
@@ -31,7 +29,7 @@ from backend.security.tokens import (
     create_session_token, create_reset_token, decode_token, generate_verification_code,
 )
 from backend.security.deps import get_current_session, require_admin
-from backend.security.sanitize import clean_text, safe_filename, reject_operators
+from backend.security.sanitize import safe_filename
 from backend.security.rate_limit import limiter
 from backend.services import user_service
 from backend.services import audit_service
@@ -200,9 +198,11 @@ async def signup(
         )
     except Exception:
         # Clean up the uploaded file if DB insert fails
-        try: save_path.unlink(missing_ok=True)
-        except Exception: pass
         logger.exception("Could not create account")
+        try:
+            save_path.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Could not remove the ID image of a failed sign-up")
         raise HTTPException(status_code=500, detail="Could not create account. Please try again.")
 
     # 7. Send verification code (dev: print to console)
@@ -328,7 +328,8 @@ async def login(request: Request, req: LoginRequest):
         try:
             await user_service.update_password(user["username"], hash_password(req.password))
         except Exception:
-            pass
+            # The old hash still works, so don't block the login
+            logger.exception("Could not upgrade the password hash for %s", user["username"])
 
     await audit_service.log_action(
         action="user.login.success",
@@ -459,17 +460,6 @@ async def delete_user(username: str, request: Request, session: dict = Depends(r
     target = await user_service.get_by_username(username)
     if not target:
         raise HTTPException(status_code=404, detail="User not found")
-
-    # Delete uploaded ID image if present
-    rel_path = target.get("id_image_path")
-    if rel_path:
-        try:
-            from config.settings import UPLOAD_DIR
-            full = UPLOAD_DIR / rel_path
-            if full.exists():
-                full.unlink()
-        except Exception:
-            pass
 
     await user_service.delete_user(username)
     await audit_service.log_action(

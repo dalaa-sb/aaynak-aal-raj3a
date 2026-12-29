@@ -6,11 +6,15 @@ Each alert has both:
 - new `status` field with full lifecycle (new -> acknowledged -> investigating -> resolved/dismissed)
 - `status_history` list of {status, by, at, notes} for an audit trail per incident
 """
+import logging
 from datetime import datetime, timezone
 from typing import Optional
 from bson import ObjectId
+from bson.errors import InvalidId
 from config.db import get_db
 from backend.models.schemas import AlertCreate, INCIDENT_TRANSITIONS
+
+logger = logging.getLogger(__name__)
 
 # Global WebSocket manager reference (set at startup)
 ws_manager = None
@@ -63,7 +67,8 @@ async def create_alert(alert_data: AlertCreate) -> dict:
                 }
             })
         except Exception:
-            pass  # Never let broadcast failure block alert creation
+            # Never let broadcast failure block alert creation
+            logger.exception("Could not broadcast alert %s", result.inserted_id)
 
     return doc
 
@@ -93,7 +98,7 @@ async def get_alert(alert_id: str) -> Optional[dict]:
         return None
     try:
         oid = ObjectId(alert_id)
-    except Exception:
+    except InvalidId:
         return None
     db = get_db()
     return await db.alerts.find_one({"_id": oid})
@@ -115,7 +120,7 @@ async def update_status(alert_id: str, new_status: str, *, actor: str, notes: Op
     db = get_db()
     try:
         oid = ObjectId(alert_id)
-    except Exception:
+    except InvalidId:
         return None
 
     current = await db.alerts.find_one({"_id": oid})
@@ -170,7 +175,7 @@ async def update_status(alert_id: str, new_status: str, *, actor: str, notes: Op
                 "data": {"id": alert_id, "status": new_status, "by": actor},
             })
         except Exception:
-            pass
+            logger.exception("Could not broadcast the new status of alert %s", alert_id)
 
     return await db.alerts.find_one({"_id": oid})
 

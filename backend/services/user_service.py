@@ -2,10 +2,13 @@
 User service — all MongoDB operations for the `users` collection.
 Every input is sanitized and operator-checked before reaching the DB.
 """
+import logging
 from datetime import datetime, timezone
-from typing import Optional, List, Dict
+from typing import Optional, List
 from config.db import get_db
 from backend.security.sanitize import clean_text, reject_operators
+
+logger = logging.getLogger(__name__)
 
 USERS = "users"
 
@@ -118,9 +121,9 @@ async def delete_user(username: str) -> bool:
             # Path-traversal safety: confirm the resolved path is still under UPLOAD_DIR
             if str(img_path).startswith(str(UPLOAD_DIR.resolve())) and img_path.is_file():
                 img_path.unlink()
-        except Exception as e:
+        except OSError:
             # Don't fail the user deletion just because a file cleanup failed
-            print(f"[user_service] Could not remove ID image for {username}: {e}")
+            logger.exception("Could not remove the ID image of %s", username)
 
     return True
 

@@ -44,11 +44,7 @@ def decode_token(token: str, expected_type: Optional[str] = None) -> Optional[Di
         return None
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        return None
-    except jwt.InvalidTokenError:
-        return None
-    except Exception:
+    except jwt.InvalidTokenError:  # also covers expired tokens
         return None
 
     if expected_type and payload.get("type") != expected_type:

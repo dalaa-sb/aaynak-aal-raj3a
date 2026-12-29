@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from collections import Counter, defaultdict
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from config.db import get_db
 
 REPORTS = "reports"
@@ -315,22 +317,20 @@ async def list_reports(limit: int = 50) -> list:
 
 
 async def get_report(report_id: str):
-    from bson import ObjectId
     if not isinstance(report_id, str):
         return None
     try:
         oid = ObjectId(report_id)
-    except Exception:
+    except InvalidId:
         return None
     db = get_db()
     return await db[REPORTS].find_one({"_id": oid})
 
 
 async def delete_report(report_id: str) -> bool:
-    from bson import ObjectId
     try:
         oid = ObjectId(report_id)
-    except Exception:
+    except InvalidId:
         return False
     db = get_db()
     res = await db[REPORTS].delete_one({"_id": oid})

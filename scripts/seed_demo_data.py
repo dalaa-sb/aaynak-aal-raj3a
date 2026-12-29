@@ -19,19 +19,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from config.db import connect_db, close_db, get_db
+from config.settings import CAMERAS, ZONES as APP_ZONES
 
 
 # ─── Configurable knobs ──────────────────────────────────
-ZONES = [
-    {"id": "passport_control",  "name": "Passport Control",  "weight": 1.0},
-    {"id": "security_checkpoint","name": "Security Checkpoint","weight": 1.2},
-    {"id": "gate_area",          "name": "Gate Area",         "weight": 0.7},
-    {"id": "baggage_claim",      "name": "Baggage Claim",     "weight": 0.6},
-    {"id": "vip_entrance",       "name": "VIP Entrance",      "weight": 0.3},
-    {"id": "customs",            "name": "Customs",           "weight": 0.8},
-]
-CAMERAS = [f"CAM-{i:02d}" for i in range(1, 9)]
-ZONE_TO_CAM = {z["id"]: random.choice(CAMERAS) for z in ZONES}
+# How busy each of the app's zones is, relative to the others
+ZONE_WEIGHTS = {
+    "check_in_a": 1.0,
+    "check_in_b": 0.8,
+    "security_1": 1.2,
+    "duty_free": 0.6,
+    "gates_d": 0.7,
+}
+ZONES = [{"id": zone_id, "weight": weight} for zone_id, weight in ZONE_WEIGHTS.items()]
+ZONE_TO_CAM = {camera["zone"]: camera_id for camera_id, camera in CAMERAS.items()}
 
 ALERT_TYPES = [
     ("queue_overflow",        ["medium", "high", "critical"]),
@@ -227,13 +228,10 @@ async def _seed_tracking(hours: int = 24, count: int = 60):
 async def _seed_zone_status():
     db = get_db()
     for zone in ZONES:
-        existing = await db.zone_status.find_one({"zone": zone["id"]})
-        # Compute current occupancy from latest queue snapshot
         latest = await db.queue_snapshots.find_one(
             {"zone": zone["id"]}, sort=[("timestamp", -1)]
         )
         occ = (latest or {}).get("person_count", 0)
-        wait = (latest or {}).get("estimated_wait_minutes", 0.0)
         # Status thresholds aligned with realistic airport occupancy
         if occ > 200:
             status_label = "critical"
@@ -242,29 +240,35 @@ async def _seed_zone_status():
         else:
             status_label = "normal"
 
-        update_doc = {
-            "zone": zone["id"],
-            "zone_type": "public",
-            "current_occupancy": occ,
-            "avg_wait_minutes": wait,
-            "status": status_label,
-            "updated_at": datetime.now(timezone.utc),
-        }
-        if existing:
-            await db.zone_status.update_one(
-                {"zone": zone["id"]}, {"$set": update_doc}
-            )
-        else:
-            await db.zone_status.insert_one({**update_doc, **DEMO_TAG})
+        await db.zone_status.update_one(
+            {"zone": zone["id"]},
+            {"$set": {
+                "zone_type": APP_ZONES[zone["id"]]["type"].value,
+                "current_occupancy": occ,
+                "avg_wait_minutes": (latest or {}).get("estimated_wait_minutes", 0.0),
+                "status": status_label,
+                "updated_at": datetime.now(timezone.utc),
+                **DEMO_TAG,
+            }},
+            upsert=True,
+        )
 
 
-async def _wipe_demo():
+async def wipe_demo() -> dict:
+    """Remove demo documents. Returns how many were removed from each collection."""
     db = get_db()
-    n = 0
+    removed = {}
     for coll in ("alerts", "queue_snapshots", "suspicious_reports", "tracking_events"):
-        res = await db[coll].delete_many({"demo": True})
-        n += res.deleted_count
-    return n
+        removed[coll] = (await db[coll].delete_many(DEMO_TAG)).deleted_count
+
+    # Zones the app doesn't have came from an older version of this script
+    res = await db.zone_status.delete_many({**DEMO_TAG, "zone": {"$nin": list(APP_ZONES)}})
+    removed["zone_status"] = res.deleted_count
+    await db.zone_status.update_many(DEMO_TAG, {
+        "$set": {"current_occupancy": 0, "avg_wait_minutes": 0.0, "status": "normal"},
+        "$unset": {"demo": ""},
+    })
+    return removed
 
 
 async def main():
@@ -276,7 +280,7 @@ async def main():
     await connect_db()
 
     if reset:
-        wiped = await _wipe_demo()
+        wiped = sum((await wipe_demo()).values())
         print(f"[reset] removed {wiped} previously-seeded demo documents")
 
     print("[1/4] queue snapshots...", end=" ", flush=True)

@@ -203,35 +203,6 @@
     },
     "adminOnly": "للمسؤول فقط"
   },
-  "zones": {
-    "passportControl": "مراقبة الجوازات",
-    "securityCheckpoint": "نقطة التفتيش الأمني",
-    "gateArea": "منطقة البوابات",
-    "baggageClaim": "استلام الأمتعة",
-    "customs": "الجمارك",
-    "vipEntrance": "مدخل كبار الشخصيات",
-    "staffEntrance": "مدخل الموظفين"
-  },
-  "map": {
-    "queueCount": "عدد الطابور",
-    "estimatedWait": "الانتظار المتوقع",
-    "activeAlerts": "التنبيهات النشطة",
-    "criticalAlerts": "التنبيهات الحرجة",
-    "recentSuspicious": "البلاغات الأخيرة (٢٤ ساعة)",
-    "cameraStatus": "حالة الكاميرا",
-    "lastUpdated": "آخر تحديث",
-    "minutes": "د",
-    "noData": "لا توجد بيانات حية بعد — قم بزرع بيانات العرض.",
-    "clickHint": "اضغط على منطقة لرؤية التفاصيل",
-    "airportTitle": "بيروت — مطار رفيق الحريري الدولي",
-    "floorPlanSubtitle": "مخطط الصالة · الحالة المباشرة",
-    "severity": {
-      "normal": "عادي",
-      "warning": "تحذير",
-      "high": "مرتفع",
-      "critical": "حرج"
-    }
-  },
   "auth": {
     "loginTitle": "عينك عالرجعة",
     "username": "اسم المستخدم",

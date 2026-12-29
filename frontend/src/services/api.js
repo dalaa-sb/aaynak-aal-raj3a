@@ -136,32 +136,6 @@ export async function fetchAlerts(limit = 50) {
   return r.json();
 }
 
-export async function acknowledgeAlert(id) {
-  const r = await fetch(`${API_BASE}/api/alerts/${id}/acknowledge`, { method: "PATCH", headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed to acknowledge");
-  return r.json();
-}
-
-export async function fetchQueueCurrent() {
-  const r = await fetch(`${API_BASE}/api/queue/current`, { headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed");
-  return r.json();
-}
-
-export async function fetchQueueHistory(zone, hours = 1) {
-  const p = new URLSearchParams({ hours });
-  if (zone) p.set("zone", zone);
-  const r = await fetch(`${API_BASE}/api/queue/?${p}`, { headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed");
-  return r.json();
-}
-
-export async function fetchTrackingEvents(limit = 100) {
-  const r = await fetch(`${API_BASE}/api/tracking/?limit=${limit}`, { headers: authHeaders() });
-  if (!r.ok) throw new Error("Failed");
-  return r.json();
-}
-
 // ─── REPORTS ──────────────────────────────────────────────
 export async function fetchActivityTypes() {
   const r = await fetch(`${API_BASE}/api/reports/activity-types`, { headers: authHeaders() });
@@ -241,12 +215,6 @@ export async function updateAlertStatus(id, status, notes = null) {
   return r.json();
 }
 
-export async function fetchStatusCodes() {
-  const r = await fetch(`${API_BASE}/api/alerts/statuses`, { headers: authHeaders() });
-  if (!r.ok) throw new Error(await readError(r));
-  return r.json();
-}
-
 // ─── BULK ALERT ACTIONS (admin only) ────────────────────
 // Both helpers accept optional { status, severity } filters that scope which
 // alerts get hit. Defaults are "all"/"all" — every alert in the DB.
@@ -291,12 +259,6 @@ export async function fetchAuditActions() {
 }
 
 // ─── HEALTH ────────────────────────────────────────────
-export async function fetchHealthSummary() {
-  const r = await fetch(`${API_BASE}/api/health/`);
-  if (!r.ok) throw new Error(await readError(r));
-  return r.json();
-}
-
 export async function fetchHealthDetails() {
   const r = await fetch(`${API_BASE}/api/health/details`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
@@ -333,13 +295,6 @@ export async function saveThresholds(thresholds) {
     headers: { ...JSON_HEADERS, ...authHeaders() },
     body: JSON.stringify(thresholds),
   });
-  if (!r.ok) throw new Error(await readError(r));
-  return r.json();
-}
-
-// ─── MAP ───────────────────────────────────────────────
-export async function fetchMapZones() {
-  const r = await fetch(`${API_BASE}/api/map/zones`, { headers: authHeaders() });
   if (!r.ok) throw new Error(await readError(r));
   return r.json();
 }

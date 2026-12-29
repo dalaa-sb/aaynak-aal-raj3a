@@ -4,13 +4,16 @@ Health endpoints.
 GET /api/health           — public, lightweight summary
 GET /api/health/details   — admin-only, includes config validation
 """
-import os
+import importlib.util
+import logging
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from backend.security.deps import require_admin
+from backend.services import alert_service
 from config.db import get_db
 from config import settings
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/health", tags=["health"])
 
 
@@ -37,31 +40,26 @@ async def _mongo_ok() -> tuple[str, str | None]:
 
 def _ws_status() -> str:
     """Best-effort check that WebSocket manager exists in alert_service."""
-    try:
-        from backend.services import alert_service
-        return "online" if getattr(alert_service, "ws_manager", None) is not None else "warning"
-    except Exception:
-        return "unknown"
+    return "online" if alert_service.ws_manager is not None else "warning"
 
 
 def _reports_ok() -> str:
     try:
         from backend.services import report_service, pdf_generator  # noqa: F401
         return "online"
-    except Exception:
+    except ImportError:
+        logger.exception("The reports service could not be loaded")
         return "offline"
 
 
 def _ai_status() -> str:
     """The AI pipeline is a separate process; we expose mode info, not liveness."""
+    # Frame processing happens in run_ai.py; here we only check that the module is installed.
     try:
-        # If the AI module imports cleanly, it's available — actual frame processing
-        # happens in run_ai.py as a separate process.
-        import importlib.util
         spec = importlib.util.find_spec("ai.queue_analytics.detector")
-        return "available" if spec is not None else "demo_mode"
-    except Exception:
+    except ImportError:
         return "demo_mode"
+    return "available" if spec is not None else "demo_mode"
 
 
 @router.get("/")

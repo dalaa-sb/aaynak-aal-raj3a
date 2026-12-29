@@ -1,5 +1,5 @@
 """Alert API routes — MongoDB version with incident lifecycle."""
-from typing import Optional, Literal
+from typing import Optional
 from fastapi import APIRouter, Query, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 from backend.models.schemas import AlertCreate, IncidentStatusUpdate

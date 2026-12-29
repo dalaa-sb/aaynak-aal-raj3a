@@ -25,7 +25,7 @@ async def ingest_tracking_event(data: TrackingIngest, _auth=Depends(require_inte
     """AI tracking module sends events here.
     Protected by X-Internal-Auth header in production.
     Triggers loitering/overstay/re-entry alerts and WS broadcasts."""
-    doc = await log_tracking_event(
+    await log_tracking_event(
         track_id=data.track_id,
         camera_id=data.camera_id,
         zone=data.zone,

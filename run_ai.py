@@ -10,7 +10,6 @@ Deps: pip install ultralytics opencv-python numpy aiohttp python-dotenv
 """
 import asyncio
 import argparse
-import sys
 
 
 def main():

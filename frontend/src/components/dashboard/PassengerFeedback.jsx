@@ -45,7 +45,7 @@ export default function PassengerFeedback({ zones }) {
     <div style={{ padding: "20px 22px", borderRadius: 16, background: "rgba(15,23,42,0.3)", border: "1px solid rgba(56,189,248,0.04)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <h3 style={{ fontSize: 11, fontWeight: 600, color: "#475569", margin: 0, display: "flex", alignItems: "center", gap: 8, fontFamily: MONO, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-          <SmilePlus size={13} color="#38bdf8" /> AI Passenger Feedback
+          <SmilePlus size={13} color="#38bdf8" /> Estimated Satisfaction
         </h3>
         <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 8, background: `${ac}10`, border: `1px solid ${ac}20` }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: ac, fontFamily: MONO }}>{avg}%</span>

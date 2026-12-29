@@ -5,10 +5,13 @@ Records security-relevant actions to MongoDB. The write helper never raises —
 audit failure must never break the action being audited. All sensitive fields
 are stripped before persistence.
 """
+import logging
 from datetime import datetime, timezone
-from typing import Optional, Iterable
+from typing import Optional
 from fastapi import Request
 from config.db import get_db
+
+logger = logging.getLogger(__name__)
 
 AUDIT = "audit_logs"
 
@@ -37,24 +40,18 @@ def _redact(d: Optional[dict]) -> Optional[dict]:
 def _ip_of(request: Optional[Request]) -> Optional[str]:
     if request is None:
         return None
-    try:
-        # Respect X-Forwarded-For if behind a proxy, else fall back to peer addr
-        xff = request.headers.get("x-forwarded-for")
-        if xff:
-            return xff.split(",")[0].strip()
-        return request.client.host if request.client else None
-    except Exception:
-        return None
+    # Respect X-Forwarded-For if behind a proxy, else fall back to peer addr
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else None
 
 
 def _ua_of(request: Optional[Request]) -> Optional[str]:
     if request is None:
         return None
-    try:
-        ua = request.headers.get("user-agent") or None
-        return (ua[:300] + "…") if ua and len(ua) > 300 else ua
-    except Exception:
-        return None
+    ua = request.headers.get("user-agent") or None
+    return (ua[:300] + "…") if ua and len(ua) > 300 else ua
 
 
 async def log_action(
@@ -86,8 +83,8 @@ async def log_action(
         db = get_db()
         await db[AUDIT].insert_one(doc)
     except Exception:
-        # Never let audit failure block the real action
-        pass
+        # Never let audit failure block the real action, but leave a trace of it
+        logger.exception("Could not write audit event %s", action)
 
 
 async def list_logs(

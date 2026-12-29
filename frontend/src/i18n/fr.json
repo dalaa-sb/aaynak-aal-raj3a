@@ -203,35 +203,6 @@
     },
     "adminOnly": "ADMIN UNIQUEMENT"
   },
-  "zones": {
-    "passportControl": "Contrôle des passeports",
-    "securityCheckpoint": "Point de contrôle sécurité",
-    "gateArea": "Zone d'embarquement",
-    "baggageClaim": "Récupération bagages",
-    "customs": "Douane",
-    "vipEntrance": "Entrée VIP",
-    "staffEntrance": "Entrée du personnel"
-  },
-  "map": {
-    "queueCount": "File d'attente",
-    "estimatedWait": "Attente estimée",
-    "activeAlerts": "Alertes actives",
-    "criticalAlerts": "Alertes critiques",
-    "recentSuspicious": "Suspectes récentes (24h)",
-    "cameraStatus": "État caméra",
-    "lastUpdated": "Mise à jour",
-    "minutes": "min",
-    "noData": "Pas encore de données — exécutez le seed de démo.",
-    "clickHint": "Cliquez sur une zone pour voir les détails",
-    "airportTitle": "BEYROUTH — AÉROPORT INTERNATIONAL RAFIC HARIRI",
-    "floorPlanSubtitle": "PLAN DU TERMINAL · ÉTAT EN DIRECT",
-    "severity": {
-      "normal": "NORMAL",
-      "warning": "ALERTE",
-      "high": "ÉLEVÉ",
-      "critical": "CRITIQUE"
-    }
-  },
   "auth": {
     "loginTitle": "Aaynak Aal Raj3a",
     "username": "Nom d'utilisateur",

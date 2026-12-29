@@ -10,7 +10,9 @@ Reports API.
 - GET  /api/reports/suspicious  — list suspicious activity reports
 - GET  /api/reports/activity-types — predefined Arabic activity types
 """
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from io import BytesIO
 
@@ -23,6 +25,7 @@ from backend.services import report_service
 from backend.services import audit_service
 from backend.services.pdf_generator import render_report_pdf
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 
@@ -70,7 +73,8 @@ async def submit_suspicious_report(
             value=None,
         ))
     except Exception:
-        pass  # Suspicious report is saved either way
+        # The suspicious report is saved either way
+        logger.exception("Could not raise a live alert for a suspicious report")
 
     await audit_service.log_action(
         action="suspicious_report.filed",

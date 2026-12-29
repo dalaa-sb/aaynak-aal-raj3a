@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { fetchDashboardSummary, fetchAlerts, acknowledgeAlert } from "../services/api";
+import { fetchDashboardSummary, fetchAlerts } from "../services/api";
 import useWebSocket from "./useWebSocket";
 
 export default function useDashboardData() {
@@ -71,17 +71,10 @@ export default function useDashboardData() {
     return () => { clearInterval(i); if (tRef.current) clearTimeout(tRef.current); };
   }, [fetchData]);
 
-  const handleAck = useCallback(async (id) => {
-    try {
-      await acknowledgeAlert(id);
-      setAlerts((p) => p.map((a) => (a.id === id ? { ...a, acknowledged: true } : a)));
-    } catch (e) { console.error(e); }
-  }, []);
-
   const handleAlertUpdate = useCallback((updated) => {
     if (!updated || !updated.id) return;
     setAlerts((p) => p.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
   }, []);
 
-  return { summary, alerts, queueHistory, wsConnected, handleAck, handleAlertUpdate, lastUpdate, refresh: fetchData };
+  return { summary, alerts, queueHistory, wsConnected, handleAlertUpdate, lastUpdate, refresh: fetchData };
 }

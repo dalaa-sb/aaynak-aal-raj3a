@@ -1,9 +1,11 @@
-const IS_DEV = window.location.port === "3000";
-const PROD_API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
-const PROD_WS_BASE  = import.meta.env.VITE_WS_BASE_URL  || "ws://localhost:8000";
+// In development, Vite proxies /api and /ws to the backend. A build needs
+// VITE_API_BASE_URL, which vite.config.js checks.
+const IS_DEV = import.meta.env.DEV;
+const PROD_API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+const PROD_WS_BASE  = import.meta.env.VITE_WS_BASE_URL  || PROD_API_BASE.replace(/^http/, "ws");
 
 export const API_BASE = IS_DEV ? "" : PROD_API_BASE;
-export const WS_URL   = IS_DEV ? `ws://localhost:3000/ws` : `${PROD_WS_BASE}/ws`;
+export const WS_URL   = IS_DEV ? `ws://${window.location.host}/ws` : `${PROD_WS_BASE}/ws`;
 
 export const FONT = "'Inter', sans-serif";
 export const MONO = "'JetBrains Mono', monospace";

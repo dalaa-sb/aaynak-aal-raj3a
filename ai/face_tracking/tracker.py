@@ -3,7 +3,7 @@
 Tracks people by centroid proximity, detects loitering, sends to backend.
 
 Run:  python -m ai.face_tracking.tracker
-Deps: pip install ultralytics opencv-python numpy aiohttp scipy python-dotenv
+Deps: pip install ultralytics opencv-python numpy aiohttp python-dotenv
 """
 import cv2
 import numpy as np
@@ -14,7 +14,7 @@ from ultralytics import YOLO
 
 from ai.ai_config import (
     API_URL, YOLO_MODEL, YOLO_CONFIDENCE, PERSON_CLASS_ID,
-    PROCESSING_FPS, SEND_INTERVAL, SUSPICIOUS_LOITER_MINUTES,
+    PROCESSING_FPS, SUSPICIOUS_LOITER_MINUTES,
     MAX_DISAPPEARED_FRAMES, WEBCAM_SOURCE,
     DEFAULT_TRACKING_CAMERA, DEFAULT_TRACKING_ZONE,
     INTERNAL_API_KEY,
@@ -256,7 +256,7 @@ class AreaStayMonitor:
 
         print(f"✅ Webcam opened — Camera: {cam}, Zone: {zn}")
         print(f"   Loiter threshold: {SUSPICIOUS_LOITER_MINUTES} min")
-        print(f"   Press 'q' in the video window to stop\n")
+        print("   Press 'q' in the video window to stop\n")
 
         frame_delay = 1.0 / PROCESSING_FPS
 

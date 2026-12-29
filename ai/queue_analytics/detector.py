@@ -168,7 +168,7 @@ class QueueAnalyzer:
 
         print(f"✅ Webcam opened — Camera: {cam}, Zone: {zn}")
         print(f"   Processing at {PROCESSING_FPS} FPS, sending every {SEND_INTERVAL}s")
-        print(f"   Press 'q' in the video window to stop\n")
+        print("   Press 'q' in the video window to stop\n")
 
         frame_delay = 1.0 / PROCESSING_FPS
 

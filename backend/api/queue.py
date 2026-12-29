@@ -23,7 +23,7 @@ async def ingest_queue_data(data: QueueIngest, _auth=Depends(require_internal_au
     """AI module sends real detection results here.
     Protected by X-Internal-Auth header in production.
     This triggers zone_status updates, alert thresholds, and WS broadcasts."""
-    snapshot = await process_queue_data(
+    await process_queue_data(
         camera_id=data.camera_id,
         zone=data.zone,
         person_count=data.person_count,

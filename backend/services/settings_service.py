@@ -6,7 +6,6 @@ System-wide thresholds and parameters live in a single document in the
 Defaults come from the SystemThresholds Pydantic model.
 """
 from datetime import datetime, timezone
-from typing import Optional
 from config.db import get_db
 from backend.models.schemas import SystemThresholds
 

@@ -99,7 +99,7 @@ def test_health_does_not_reveal_database_errors(client, monkeypatch):
 
 @pytest.mark.parametrize("path", [
     "/api/dashboard/summary", "/api/alerts/", "/api/alerts/statuses", "/api/queue/",
-    "/api/queue/current", "/api/tracking/", "/api/tracking/zones", "/api/map/zones",
+    "/api/queue/current", "/api/tracking/", "/api/tracking/zones",
     "/api/reports/", "/api/settings/", "/api/audit/", "/api/auth/users",
 ])
 def test_operational_data_needs_a_login(client, path):

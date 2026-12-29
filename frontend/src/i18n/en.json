@@ -203,35 +203,6 @@
     },
     "adminOnly": "ADMIN ONLY"
   },
-  "zones": {
-    "passportControl": "Passport Control",
-    "securityCheckpoint": "Security Checkpoint",
-    "gateArea": "Gate Area",
-    "baggageClaim": "Baggage Claim",
-    "customs": "Customs",
-    "vipEntrance": "VIP Entrance",
-    "staffEntrance": "Staff Entrance"
-  },
-  "map": {
-    "queueCount": "Queue count",
-    "estimatedWait": "Estimated wait",
-    "activeAlerts": "Active alerts",
-    "criticalAlerts": "Critical alerts",
-    "recentSuspicious": "Recent suspicious (24h)",
-    "cameraStatus": "Camera status",
-    "lastUpdated": "Last updated",
-    "minutes": "min",
-    "noData": "No live data yet — seed demo data to populate.",
-    "clickHint": "Click a zone to see details",
-    "airportTitle": "BEIRUT — RAFIC HARIRI INTERNATIONAL AIRPORT",
-    "floorPlanSubtitle": "TERMINAL FLOOR PLAN · LIVE STATUS",
-    "severity": {
-      "normal": "NORMAL",
-      "warning": "WARNING",
-      "high": "HIGH",
-      "critical": "CRITICAL"
-    }
-  },
   "auth": {
     "loginTitle": "Aaynak Aal Raj3a",
     "username": "Username",

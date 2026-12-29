@@ -101,7 +101,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-They cover which routes need a login, who can create accounts, code guessing, weak secrets and error messages. No database is needed.
+They cover which routes need a login, error handling, who can create accounts, code guessing, weak secrets and error messages. No database is needed.
 
 ## Run It Locally
 
@@ -183,7 +183,7 @@ After 5 wrong tries the code stops working and a new one is needed. With `ENVIRO
 python scripts/seed_demo_data.py --reset
 ```
 
-Inserts ~80 alerts with realistic lifecycle distribution, ~672 queue snapshots over 7 days, ~18 suspicious reports. All seeded docs carry `demo: True` for surgical cleanup. To remove just the demo data: `python scripts/clear_demo_data.py`.
+Inserts ~80 alerts with realistic lifecycle distribution, queue readings every 15 minutes over 7 days, ~18 suspicious reports. All seeded docs carry `demo: True` for surgical cleanup. To remove just the demo data: `python scripts/clear_demo_data.py`.
 
 ### 8. Log in and explore
 
